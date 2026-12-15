@@ -136,8 +136,17 @@ html:has(.setup) { overflow-y: auto; }
   padding-inline: 12px;
   box-shadow: inset 0 2px #163c3810;
 }
+.setup-search input:focus {
+  border-color: #207657;
+  box-shadow: inset 0 0 0 1px #207657;
+  outline: 2px solid transparent;
+}
 .setup-search input::placeholder { font-size: .875rem; color: #667b74; }
-.setup-search button { min-width: 6em; background: #c7ebfa; }
+.setup-search button {
+  min-width: 6em;
+  margin-bottom: 3px; /* 为底部阴影留出空间，与输入框对齐 */
+  background: #c7ebfa;
+}
 .setup button:disabled {
   color: #57746a;
   border-color: #99b2a7;
@@ -145,8 +154,9 @@ html:has(.setup) { overflow-y: auto; }
   box-shadow: 0 2px #99b2a7;
   cursor: default;
 }
-.setup :is(button, .setup-search input):focus-visible,
-.setup input:focus-visible + .setup-key {
+.setup-search button:disabled { box-shadow: 0 3px #99b2a7; }
+.setup button:focus-visible,
+.setup-options input:focus-visible + .setup-key {
   outline: 3px solid #1572b0;
   outline-offset: 3px;
 }
