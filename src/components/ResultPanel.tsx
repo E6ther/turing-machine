@@ -1,4 +1,5 @@
 import { ShareButton } from "./ShareButton";
+import { AnswerDetails } from "./AnswerDetails";
 import { LETTERS } from "../core/constants";
 import { shareResult, summarizeResult } from "../core/result";
 import type { Code, Problem, TestRecord } from "../core/types";
@@ -83,7 +84,7 @@ function MachineFace({ outcome }: { outcome: Outcome }) {
 function AnswerDigits({ code }: { code: Code }) {
   return (
     <span className="confirmed-code">
-      {code.map((d, i) => <span key={i}><ColorShape index={i} size={15} />{d}</span>)}
+      {code.map((digit, i) => <span key={i}><ColorShape index={i} size={15} />{digit}</span>)}
     </span>
   );
 }
@@ -163,11 +164,18 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
         <div className="result-id"><ShareButton hash={problem.hash} showNumber /></div>
         {correct ? (
           <Scorecard result={result} count={problem.verifiers.length} />
-        ) : (
+        ) : retry ? (
           <div className="answer-compare">
             <p>你的答案 <AnswerDigits code={attempt} /></p>
-            {!retry && <p>正确密码 <AnswerDigits code={problem.secretCode} /></p>}
           </div>
+        ) : (
+          <>
+            <div className="revealed-codes">
+              <div>你的答案<AnswerDigits code={attempt} /></div>
+              <div>正确密码<AnswerDigits code={problem.secretCode} /></div>
+            </div>
+            <AnswerDetails problem={problem} />
+          </>
         )}
         {retry && <p className="reveal-note">查看答案将结束本局。</p>}
         <div className="answer-actions">

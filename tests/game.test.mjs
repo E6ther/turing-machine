@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 
 // Use the project's TypeScript loader and an isolated, synchronous browser store.
 const vite = await createServer({
+  cacheDir: "node_modules/.vite-tests",
   server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
 });
@@ -22,9 +25,33 @@ const { ALL_CODES } = await vite.ssrLoadModule("/src/core/constants.ts");
 const { summarizeResult } = await vite.ssrLoadModule("/src/core/result.ts");
 const { resolveProblem } = await vite.ssrLoadModule("/src/core/machine.ts");
 const { useGameStore: store } = await vite.ssrLoadModule("/src/store/gameStore.ts");
+const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
 const problem = resolveProblem({
   hash: "E63 2K5 C", m: 1, d: 1, n: 6, code: 352, par: 6,
   fake: [12, 24, 7, 8, 5, 16], ind: [10, 21, 2, 14, 18, 22], law: [49, 81, 3, 118, 55, 135],
+});
+
+test("查看答案后才展示真实规则，字母顺序不受干扰卡或排序影响", () => {
+  const render = (view, puzzle) => renderToStaticMarkup(createElement(ResultPanel, {
+    view, problem: puzzle, records: [], attempt: [1, 1, 1],
+  }));
+  const retry = render("incorrect", problem);
+  assert.doesNotMatch(retry, /答案解析|正确密码|images\/laws/);
+  assert.equal(retry.match(/class="confirmed-code"/g)?.length, 1);
+  for (const mode of [0, 1, 2]) {
+    const html = render("answer-revealed", { ...problem, mode });
+    assert.equal(html.match(/class="confirmed-code"/g)?.length, 2);
+    assert.match(html, /<details[^>]* open/);
+    assert.deepEqual([...html.matchAll(/<img [^>]*laws\/(\d+)_Mini_CNS/g)].map(m => +m[1]), [49, 81, 3, 118, 55, 135]);
+    assert.deepEqual([...html.matchAll(/<small>(\d+) 号卡/g)].map(m => +m[1]), problem.ind);
+  }
+  const local = render("answer-revealed", {
+    ...problem, ind: [8, 9, 10, 24], verifiers: [201, 202, 203, 204].map(lawId => ({ lawId })),
+  });
+  assert.doesNotMatch(local, /images\/laws/);
+  for (const rule of ["三个数字1", "三个数字3", "三个数字4", "3个数字为升序"]) {
+    assert.ok(local.includes(rule));
+  }
 });
 
 test("24、25 号卡在全部 125 个密码中各有且仅有一个匹配项", () => {
