@@ -62,6 +62,7 @@ interface PersistedState {
   hash: string;
   par: number;
   secretCode?: Code;
+  difficulty: number;
   ind?: number[];
   fake?: number[];
 }
@@ -118,10 +119,8 @@ export const useGameStore = create<GameState>()(
       testVerifier: () => {
         const { confirmedCode, verifiers, selectedVerifierIndex, currentRound, records } = get();
         if (!confirmedCode || selectedVerifierIndex === null) return null;
-        const alreadyTested = records.some(
-          (r) => r.round === currentRound && r.cardIndex === selectedVerifierIndex
-        );
-        if (alreadyTested) return null;
+        const round = records.filter((r) => r.round === currentRound);
+        if (round.length >= 3 || round.some((r) => r.cardIndex === selectedVerifierIndex)) return null;
         const result = verifiers[selectedVerifierIndex].fn(confirmedCode);
         const record: TestRecord = {
           round: currentRound,
@@ -167,7 +166,8 @@ export const useGameStore = create<GameState>()(
         const key = `${col}-${d}`;
         set((s) => {
           const cur = s.markers[key] ?? 0;
-          const next = ((cur + 1) % 3) as Mark;
+          // 未标记 → 排除 → 确定 → 未标记
+          const next: Mark = cur === 0 ? 2 : cur === 2 ? 1 : 0;
           if (next === 0) {
             const nextMap = { ...s.markers };
             delete nextMap[key];
@@ -210,15 +210,20 @@ export const useGameStore = create<GameState>()(
         hash: state.hash,
         par: state.par,
         secretCode: state.problem?.secretCode,
+        difficulty: state.problem?.difficulty ?? 0,
         ind: state.problem?.ind,
         fake: state.problem?.fake,
       }),
       merge: (persisted, current) => {
-        const p = persisted as unknown as PersistedState;
+        if (!persisted) return current;
+        const p = persisted as PersistedState;
         const lawIds = p.lawIds ?? [];
         const verifiers = rebuildVerifiers(lawIds);
         const problem: Problem | null = p.secretCode
-          ? { secretCode: p.secretCode, verifiers, ind: p.ind ?? [], mode: p.mode ?? 0, fake: p.fake, hash: p.hash ?? "", par: p.par ?? 0 }
+          ? {
+              secretCode: p.secretCode, verifiers, ind: p.ind ?? [], mode: p.mode ?? 0,
+              difficulty: p.difficulty, fake: p.fake, hash: p.hash ?? "", par: p.par ?? 0,
+            }
           : null;
         return {
           ...current,

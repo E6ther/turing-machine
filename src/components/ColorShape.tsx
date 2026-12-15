@@ -1,10 +1,10 @@
+import { SHAPE_COLORS } from "../core/constants";
+
 const SHAPES = [
   "triangle",
   "square",
   "circle",
 ] as const;
-
-export const SHAPE_COLORS = ["#56b3dc", "#febc11", "#7f66ad"];
 
 interface ColorShapeProps {
   index: number;

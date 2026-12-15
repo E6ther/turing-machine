@@ -1,4 +1,7 @@
 export const DIGITS = [1, 2, 3, 4, 5] as const;
+export const SHAPE_NAMES = ["蓝三角", "黄方块", "紫圆形"];
+export const SHAPE_COLORS = ["#56b3dc", "#febc11", "#7f66ad"];
+export const LETTERS = "ABCDEF";
 
 // Code index mapping:
 //   code[0] = ▲ = Blue (三角)

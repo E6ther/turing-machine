@@ -1,64 +1,65 @@
 import { useState } from "react";
+import { LETTERS } from "../core/constants";
+import { GameDialog } from "./GameDialog";
 
 interface VerifierPanelProps {
   displayOrder: number[][];
+  results: (boolean | undefined)[];
+  selected: number | null;
+  canSelect: boolean;
+  onSelect: (index: number) => void;
 }
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-function cardImgSrc(cardId: number): string {
+function cardImgSrc(cardId: number) {
   const n = String(cardId).padStart(2, "0");
   return `${import.meta.env.BASE_URL}images/criteriacards/TM_GameCards_CNS-${n}.png`;
 }
 
-export function VerifierPanel({ displayOrder }: VerifierPanelProps) {
+export function VerifierPanel({ displayOrder, results, selected, canSelect, onSelect }: VerifierPanelProps) {
   const [preview, setPreview] = useState<{ cardId: number; label: string } | null>(null);
+  const paired = displayOrder[0]?.length > 1;
 
   return (
-    <>
-      <div className={`grid gap-3 ${displayOrder[0]?.length > 1 ? "grid-cols-1" : "grid-cols-2"}`}>
-        {displayOrder.map((group, i) => (
-          <div
-            key={i}
-            className="rounded-xl overflow-hidden transition-all"
-          >
-            <div className={`flex ${group.length > 1 ? "gap-3" : ""}`}>
-              {group.map((cardId, j) => (
-                <div key={j} className={`${group.length === 1 ? "w-full" : "min-w-0 flex-1"}`}>
-                  <img
-                    src={cardImgSrc(cardId)}
-                    alt={`Card ${LETTERS[i]}${group.length > 1 ? `-${j}` : ""}`}
-                    className="w-full h-auto block cursor-pointer hover:opacity-90 transition-opacity"
-                    draggable={false}
-                    onClick={() => setPreview({ cardId, label: LETTERS[i] })}
-                  />
-                </div>
-              ))}
+    <section className="card-window" aria-label="标准卡">
+      <div className={`card-grid ${paired ? "paired" : displayOrder.length > 4 ? "many" : ""}`}>
+        {displayOrder.map((group, i) => {
+          const result = results[i];
+          const label = LETTERS[i];
+          return (
+            <div key={label} className="clue" data-selected={selected === i} data-result={result}>
+              <div className="clue-images">
+                {group.map((cardId, j) => (
+                  <button
+                    key={j}
+                    aria-label={`放大 ${label} 的第 ${cardId} 号卡`}
+                    onClick={() => setPreview({ cardId, label })}
+                  >
+                    <img src={cardImgSrc(cardId)} alt={`第 ${cardId} 号卡`} width="1042" height="675" draggable={false} />
+                  </button>
+                ))}
+              </div>
+              <button
+                className="clue-label"
+                aria-pressed={selected === i}
+                disabled={!canSelect || result !== undefined}
+                onClick={() => onSelect(i)}
+              >
+                {label}
+                {result !== undefined && <span>{result ? "✓ 通过" : "✕ 未通过"}</span>}
+                {selected === i && <span>已选中</span>}
+              </button>
             </div>
-            <div className="bg-[#2db563] text-white text-center text-sm font-bold py-0.5">
-              {LETTERS[i]}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-
-      {preview !== null && (
-        <div
-          onClick={() => setPreview(null)}
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 cursor-pointer"
-        >
-          <div className="max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={cardImgSrc(preview.cardId)}
-              alt={`Card ${preview.label}`}
-              className="w-full h-auto rounded-xl shadow-2xl"
-            />
-            <div className="text-center mt-3 text-white text-sm font-bold">
-              {preview.label}
-            </div>
-          </div>
-        </div>
+      {preview && (
+        <GameDialog label="查看标准卡" onDismiss={() => setPreview(null)}>
+          <figure className="card-preview">
+            <img src={cardImgSrc(preview.cardId)} alt={`第 ${preview.cardId} 号卡`} />
+            <figcaption>{preview.label} · 第 {preview.cardId} 号卡</figcaption>
+          </figure>
+        </GameDialog>
       )}
-    </>
+    </section>
   );
 }

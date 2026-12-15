@@ -7,6 +7,7 @@ export function resolveProblem(api: ApiResponse): Problem {
     verifiers: api.law.map((lawId) => ({ lawId, fn: getLawFn(lawId) })),
     ind: api.ind,
     mode: Number(api.m),
+    difficulty: Number(api.d),
     fake: api.fake,
     hash: api.hash,
     par: api.par,

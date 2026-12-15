@@ -33,6 +33,7 @@ export interface Problem {
   verifiers: ActiveVerifier[];
   ind: number[];
   mode: number;
+  difficulty: number;
   fake?: number[];
   hash: string;
   par: number;

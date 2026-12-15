@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { fetchRandomProblem, fetchProblemByHash, type GameSettings } from "../core/apiScraper";
 import { resolveProblem } from "../core/machine";
 import { useGameStore } from "../store/gameStore";
-import { useLayout } from "../hooks/useLayout";
+import { ColorShape } from "../components/ColorShape";
+import "./Setup.css";
 
 const MODES = [
-  { value: 0, label: "经典", desc: "无假验证器，标准游戏" },
-  { value: 1, label: "极限", desc: "包含假验证器，需要识破诡计" },
-  { value: 2, label: "噩梦", desc: "高难度组合，极具挑战" },
+  { value: 0, label: "经典", desc: "每个验证器对应一张标准卡。" },
+  { value: 1, label: "极限", desc: "每组两张卡，只有一张生效。" },
+  { value: 2, label: "噩梦", desc: "找出每张卡对应的验证器。" },
 ];
 
 const DIFFICULTIES = [
@@ -17,63 +18,74 @@ const DIFFICULTIES = [
   { value: 2, label: "困难" },
 ];
 
-const VERIFIER_OPTIONS = [4, 5, 6];
+const VERIFIER_OPTIONS = [4, 5, 6].map(value => ({ value, label: String(value) }));
 
-function OptionGroup<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string; desc?: string }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
+function ModeIcon({ mode }: { mode: number }) {
   return (
-    <div>
-      <h2 className="text-sm font-bold text-slate-500 mb-2">{label}</h2>
-      <div className="grid grid-cols-3 gap-2">
-        {options.map((opt) => (
-          <button
-            key={opt.value}
-            onClick={() => onChange(opt.value)}
-            className={
-              `border-2 rounded-xl py-4 text-center transition-all ` +
-              (value === opt.value
-                ? "border-[#2db563] bg-[#e8f8ef] shadow-sm"
-                : "border-gray-200 bg-white hover:border-gray-300")
-            }
-          >
-            <div
-              className={
-                "font-bold text-sm " +
-                (value === opt.value ? "text-[#2db563]" : "text-gray-700")
-              }
-            >
-              {opt.label}
-            </div>
-            {opt.desc && <div className="text-xs text-gray-400 mt-0.5">{opt.desc}</div>}
-          </button>
+    <svg className="mode-icon" viewBox="0 0 56 42" aria-hidden="true">
+      {mode !== 0 && (
+        <g transform="rotate(-13 24 34)">
+          <rect x="11" y="5" width="25" height="32" rx="4" fill="#fffef5" />
+          <path d="M16 11h10m-10 5h6" />
+        </g>
+      )}
+      <g transform={mode === 0 ? undefined : "translate(5 0) rotate(10 28 30)"}>
+        <rect x="14" y="6" width="28" height="33" rx="5" fill="currentColor" />
+        <rect x="14" y="3" width="28" height="33" rx="5" fill={["#76d5f5", "#ffd364", "#c7a5fb"][mode]} />
+        <path d="M20 30h2m5 0h2m5 0h2" />
+        {mode === 0 && <path d="M28 10l-7 13h14z" fill="#fffef5" />}
+        {mode === 1 && <rect x="22" y="11" width="12" height="12" rx="2" fill="#fffef5" />}
+        {mode === 2 && <path d="M23 14a5 4 0 1 1 7 4q-2 1-2 3m0 3v.3" strokeWidth="3" />}
+      </g>
+    </svg>
+  );
+}
+
+interface OptionGroupProps {
+  label: string;
+  options: { value: number; label: string; desc?: string }[];
+  value: number;
+  onChange: (value: number) => void;
+  icon?: (value: number) => React.ReactNode;
+}
+
+function OptionGroup({ label, options, value, onChange, icon }: OptionGroupProps) {
+  const description = options.find(opt => opt.value === value)?.desc;
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="setup-options">
+        {options.map(opt => (
+          <label key={opt.value}>
+            <input
+              type="radio"
+              name={label}
+              value={opt.value}
+              className="sr-only"
+              checked={value === opt.value}
+              onChange={() => onChange(opt.value)}
+            />
+            <span className="setup-key">{icon?.(opt.value)}{opt.label}</span>
+          </label>
         ))}
       </div>
-    </div>
+      {description && <p aria-live="polite">{description}</p>}
+    </fieldset>
   );
 }
 
 export function Setup() {
   const navigate = useNavigate();
-  const layout = useLayout();
   const setProblem = useGameStore((s) => s.setProblem);
 
   const [mode, setMode] = useState(0);
   const [difficulty, setDifficulty] = useState(1);
   const [verifierCount, setVerifierCount] = useState(4);
   const [searchHash, setSearchHash] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<"start" | "search" | null>(null);
 
   const handleStart = async () => {
-    setLoading(true);
+    setLoading("start");
     try {
       const settings: GameSettings = { m: mode, d: difficulty, n: verifierCount };
       const api = await fetchRandomProblem(settings);
@@ -87,14 +99,14 @@ export function Setup() {
     } catch (e) {
       alert("获取题目失败: " + (e instanceof Error ? e.message : String(e)));
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
   const handleSearchByHash = async () => {
     const trimmed = searchHash.replace(/^#/, "").trim();
     if (!trimmed) return;
-    setLoading(true);
+    setLoading("search");
     try {
       const api = await fetchProblemByHash(trimmed);
       const problem = resolveProblem(api);
@@ -103,94 +115,74 @@ export function Setup() {
     } catch (e) {
       alert("未找到该谜题: " + (e instanceof Error ? e.message : String(e)));
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
-  const titleSize = layout.isMobile ? "text-3xl" : "text-4xl";
-  const padding = layout.isMobile ? "p-4" : "p-6";
-
   return (
-    <div className={`min-h-dvh bg-gradient-to-b from-slate-50 to-slate-100 ${padding}`}>
-      <div className="max-w-lg mx-auto">
-        <button
-          onClick={() => navigate("/")}
-          className="text-sm text-slate-400 hover:text-slate-600 transition-colors mb-4"
-        >
-          &larr; 返回首页
-        </button>
-
-        <div className="space-y-6 text-center">
-        <h1 className={`${titleSize} font-bold text-slate-800`}>游戏设置</h1>
-
-        <OptionGroup
-          label="游戏模式"
-          options={MODES}
-          value={mode}
-          onChange={setMode}
-        />
-
-        <OptionGroup
-          label="难度"
-          options={DIFFICULTIES}
-          value={difficulty}
-          onChange={setDifficulty}
-        />
-
-        <div>
-          <h2 className="text-sm font-bold text-slate-500 mb-2">验证者数量</h2>
-          <div className="flex gap-2">
-            {VERIFIER_OPTIONS.map((n) => (
-              <button
-                key={n}
-                onClick={() => setVerifierCount(n)}
-                className={
-                  `flex-1 border-2 rounded-xl py-3 text-center font-bold text-lg transition-all ` +
-                  (verifierCount === n
-                    ? "border-[#2db563] bg-[#e8f8ef] text-[#2db563] shadow-sm"
-                    : "border-gray-200 bg-white text-gray-600 hover:border-gray-300")
-                }
-              >
-                {n}
-              </button>
-            ))}
+    <main className="setup">
+      <div className="setup-panel">
+        <header>
+          <button className="setup-back" onClick={() => navigate("/")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+            首页
+          </button>
+          <h1>游戏设置</h1>
+          <div className="setup-shapes" aria-hidden="true">
+            {[0, 1, 2].map(i => <ColorShape key={i} index={i} size={12} />)}
           </div>
+        </header>
+
+        <div className="setup-controls">
+          <OptionGroup
+            label="游戏模式" options={MODES} value={mode} onChange={setMode}
+            icon={m => <ModeIcon mode={m} />}
+          />
+          <OptionGroup
+            label="难度" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty}
+            icon={level => (
+              <svg className="level-icon" viewBox="0 0 18 18" aria-hidden="true">
+                {[0, 1, 2].map(i => (
+                  <rect key={i} x={i * 6 + 1} y={11 - i * 4} width="4" height={5 + i * 4}
+                    rx="1" fill="currentColor" opacity={i <= level ? 1 : .2} />
+                ))}
+              </svg>
+            )}
+          />
+          <OptionGroup
+            label="验证器数量" options={VERIFIER_OPTIONS} value={verifierCount} onChange={setVerifierCount}
+          />
+          <button className="setup-key setup-start" onClick={handleStart} disabled={!!loading}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 4.8a2 2 0 0 1 3-1.73l12.45 7.2a2 2 0 0 1 0 3.46L8 20.93a2 2 0 0 1-3-1.73z" />
+            </svg>
+            {loading === "start" ? "加载中…" : "开始游戏"}
+          </button>
         </div>
 
-        <button
-          onClick={handleStart}
-          disabled={loading}
-          className={
-            "w-full py-4 rounded-xl text-lg font-bold text-white transition-all shadow-lg " +
-            (loading
-               ? "bg-[#7ed99e]"
-              : "bg-[#2db563] hover:bg-[#259e56] active:bg-[#1e8849]")
-          }
-        >
-          {loading ? "加载中..." : "开始游戏"}
-        </button>
-
-        <div className="border-t border-gray-200 pt-6">
-          <h2 className="text-sm font-bold text-slate-500 mb-2">搜索谜题</h2>
-          <div className="flex gap-2">
+        <form className="setup-search" onSubmit={event => {
+          event.preventDefault();
+          if (!loading) handleSearchByHash();
+        }}>
+          <label htmlFor="puzzle-id">按题号搜索</label>
+          <div>
             <input
-              type="text"
+              id="puzzle-id"
+              autoComplete="off"
+              spellCheck={false}
               value={searchHash}
-              onChange={(e) => setSearchHash(e.target.value)}
-              placeholder="输入 hash，如 #B4D N5A"
-              className="flex-1 border-2 border-gray-200 rounded-xl px-4 py-3 text-sm font-mono outline-none focus:border-[#56b3dc] transition-colors"
+              onChange={event => setSearchHash(event.target.value)}
+              placeholder="输入题号，如 #B4B QDB"
             />
-            <button
-              onClick={handleSearchByHash}
-              disabled={loading || !searchHash.trim()}
-              className="px-4 py-3 bg-[#56b3dc] text-white rounded-xl font-bold text-sm hover:bg-[#4aa0c7] transition-colors disabled:opacity-50"
-            >
-              搜索
+            <button className="setup-key" disabled={!!loading || !searchHash.trim()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+              </svg>
+              {loading === "search" ? "搜索中…" : "搜索"}
             </button>
           </div>
-        </div>
+        </form>
       </div>
-    </div>
-    </div>
+    </main>
   );
 }
