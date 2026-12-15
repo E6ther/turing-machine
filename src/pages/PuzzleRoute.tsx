@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { fetchProblemByHash } from "../core/apiScraper";
-import { resolveProblem } from "../core/machine";
+import { isCode, resolveProblem } from "../core/machine";
 import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
 import { useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
 import { Home } from "./Home";
 
 export function PuzzleRoute() {
-  const { pathname, search, key } = useLocation();
-  const active = useGameStore(s => s.phase === "playing" ? s.problem : null);
+  const { pathname, search, key, state } = useLocation();
+  const phase = useGameStore(s => s.phase);
+  const problem = useGameStore(s => s.problem);
+  const active = phase === "playing" ? problem : null;
   const requested = new URLSearchParams(search).get("h") ?? active?.hash;
 
   if (requested === undefined) {
@@ -20,6 +22,11 @@ export function PuzzleRoute() {
   const path = gamePath(hash);
   if (isPuzzleHash(hash) && pathname + search !== path) {
     return <Navigate to={path} replace />;
+  }
+
+  if ((phase === "solved" || phase === "failed") && problem &&
+      state?.finishedHash === problem.hash && normalizeHash(problem.hash) === hash && isCode(state.attempt)) {
+    return <Game finishedAttempt={state.attempt} />;
   }
 
   // 只在进入链接时决定是否续局，当前对局结算时不能重新触发加载。

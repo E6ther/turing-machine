@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LETTERS } from "../core/constants";
 import { GameDialog } from "./GameDialog";
 
@@ -10,9 +10,33 @@ interface VerifierPanelProps {
   onSelect: (index: number) => void;
 }
 
-function cardImgSrc(cardId: number) {
+function cardImgSrc(cardId: number, size: "small" | "full") {
   const n = String(cardId).padStart(2, "0");
-  return `${import.meta.env.BASE_URL}images/criteriacards/TM_GameCards_CNS-${n}.png`;
+  return `${import.meta.env.BASE_URL}images/criteriacards/${n}-${size}.webp`;
+}
+
+function Thumbnail({ cardId, eager }: { cardId: number; eager: boolean }) {
+  const frame = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(eager || typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    const target = frame.current;
+    if (visible || !target) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(true);
+    }, { root: target.closest(".card-window"), rootMargin: "96px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return (
+    <span ref={frame} className="card-thumbnail">
+      {visible && (
+        <img src={cardImgSrc(cardId, "small")} alt={`第 ${cardId} 号卡`}
+          width="600" height="389" decoding="async" draggable={false} />
+      )}
+    </span>
+  );
 }
 
 export function VerifierPanel({ displayOrder, results, selected, canSelect, onSelect }: VerifierPanelProps) {
@@ -34,7 +58,7 @@ export function VerifierPanel({ displayOrder, results, selected, canSelect, onSe
                     aria-label={`放大 ${label} 的第 ${cardId} 号卡`}
                     onClick={() => setPreview({ cardId, label })}
                   >
-                    <img src={cardImgSrc(cardId)} alt={`第 ${cardId} 号卡`} width="1042" height="675" draggable={false} />
+                    <Thumbnail cardId={cardId} eager={i < (paired ? 1 : 2)} />
                   </button>
                 ))}
               </div>
@@ -55,7 +79,8 @@ export function VerifierPanel({ displayOrder, results, selected, canSelect, onSe
       {preview && (
         <GameDialog label="查看标准卡" onDismiss={() => setPreview(null)}>
           <figure className="card-preview">
-            <img src={cardImgSrc(preview.cardId)} alt={`第 ${preview.cardId} 号卡`} />
+            <img src={cardImgSrc(preview.cardId, "full")} alt={`第 ${preview.cardId} 号卡`}
+              width="1042" height="675" decoding="async" />
             <figcaption>{preview.label} · 第 {preview.cardId} 号卡</figcaption>
           </figure>
         </GameDialog>

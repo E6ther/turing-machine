@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 /.debug/
+/public/images/criteriacards/*.webp
 
 # Editor directories and files
 .vscode/*

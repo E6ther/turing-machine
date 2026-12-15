@@ -133,7 +133,7 @@ html:has(.game) { overflow-y: auto; }
   .card-grid.paired {
     --columns: 2;
     --card-gap: 10px;
-    max-width: clamp(640px, 90dvh, 860px);
+    max-width: clamp(590px, 130dvh - 310px, 860px);
   }
 }
 .clue {
@@ -148,7 +148,8 @@ html:has(.game) { overflow-y: auto; }
 }
 .clue-images { display: flex; background: var(--ink); gap: 2px; }
 .clue-images button { min-width: 0; flex: 1; cursor: zoom-in; }
-.clue img { width: 100%; height: auto; }
+.card-thumbnail { display: block; aspect-ratio: 1042 / 675; background: var(--paper); }
+.card-thumbnail img { width: 100%; height: 100%; }
 .clue button:focus-visible { outline-offset: -4px; }
 .clue-label {
   display: flex;
@@ -451,6 +452,20 @@ html:has(.game) { overflow-y: auto; }
 @media (min-width: 761px) and (max-height: 820px) {
   .game { --gap: 10px; }
   .game-header { padding-block: 10px; }
+}
+/* Keep both notebook shortcuts beside the keypad on landscape tablets. */
+@media (min-width: 761px) and (max-width: 1139px) and (min-height: 481px) and (orientation: landscape) {
+  .play-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 132px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-content: center;
+    max-height: 820px;
+  }
+  .card-window { grid-column: 1 / -1; max-height: 100%; }
+  .console-panel { grid-column: 1; grid-row: 2; }
+  .notes-tools { grid-column: 2; grid-row: 2; flex-direction: column; gap: 14px; }
+  .notes-tools button { flex: 0 0 46px; }
 }
 @media (max-height: 890px) and (max-width: 760px) {
   .game { --gap: 9px; }

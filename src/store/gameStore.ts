@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, type PersistStorage } from "zustand/middleware";
 import type { Code, Problem, ActiveVerifier, TestRecord } from "../core/types";
-import { getLawFn } from "../core/lawMap";
+import { isCode, resolveProblem } from "../core/machine";
 
 type Mark = 0 | 1 | 2;
 
@@ -44,10 +44,6 @@ function buildDisplayOrder(ind: number[], mode: number, fake?: number[]): number
   return ind.map((id) => [id]);
 }
 
-function rebuildVerifiers(lawIds: number[]): ActiveVerifier[] {
-  return lawIds.map((lawId) => ({ lawId, fn: getLawFn(lawId) }));
-}
-
 interface PersistedState {
   lawIds: number[];
   records: TestRecord[];
@@ -65,6 +61,84 @@ interface PersistedState {
   difficulty: number;
   ind?: number[];
   fake?: number[];
+}
+
+let warnedAboutStorage = false;
+const gameStorage: PersistStorage<PersistedState> = {
+  getItem(key) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      if (!warnedAboutStorage) {
+        warnedAboutStorage = true;
+        window.alert("浏览器无法保存进度。可以继续游戏，但刷新或关闭页面后可能丢失进度。");
+      }
+    }
+  },
+  removeItem: key => window.localStorage.removeItem(key),
+};
+
+function restoreGame(saved: unknown, current: GameState): GameState {
+  const p = saved as PersistedState;
+  if (!p || !["playing", "solved", "failed"].includes(p.phase) || !isCode(p.secretCode)) return current;
+
+  let problem: Problem;
+  try {
+    problem = resolveProblem({
+      hash: p.hash, n: p.lawIds.length, law: p.lawIds, code: Number(p.secretCode.join("")),
+      ind: p.ind ?? [], fake: p.fake, m: p.mode, d: p.difficulty, par: p.par,
+    });
+  } catch {
+    // 题目或规则损坏时回到正常入口，由题号链接重新取题。
+    return current;
+  }
+
+  const { verifiers } = problem;
+  const currentRound = Number.isSafeInteger(p.currentRound) && p.currentRound > 0 ? p.currentRound : 1;
+  const records: TestRecord[] = [];
+  const seen = new Set<number>();
+  for (const r of Array.isArray(p.records) ? p.records : []) {
+    if (!r || !isCode(r.proposal) || !Number.isInteger(r.round) || r.round < 1 ||
+        r.round > currentRound || !Number.isInteger(r.cardIndex) || !verifiers[r.cardIndex]) continue;
+    const last = records.at(-1);
+    if (last && r.round < last.round) continue;
+    if (last?.round !== r.round) seen.clear();
+    else if (r.proposal.join("") !== last.proposal.join("")) continue;
+    if (seen.size >= 3 || seen.has(r.cardIndex)) continue;
+    seen.add(r.cardIndex);
+    records.push({ ...r, result: verifiers[r.cardIndex].fn(r.proposal) });
+  }
+
+  const round = records.filter(r => r.round === currentRound);
+  const confirmed = round[0]?.proposal ??
+    (p.gamePhase === "verifier-select" && isCode(p.confirmedCode) ? p.confirmedCode : null);
+  const selected = p.selectedVerifierIndex;
+  const selectable = confirmed && selected !== null && Number.isInteger(selected) &&
+    verifiers[selected] && round.length < 3 && !round.some(r => r.cardIndex === selected);
+  const markers = Object.fromEntries(Object.entries(p.markers ?? {}).filter(([key, mark]) =>
+    /^[0-2]-[1-5]$/.test(key) && (mark === 1 || mark === 2)
+  ));
+
+  return {
+    ...current, problem, verifiers, records, markers, currentRound,
+    displayOrder: buildDisplayOrder(problem.ind, problem.mode, problem.fake),
+    phase: p.phase,
+    gamePhase: confirmed ? "verifier-select" : "code-input",
+    confirmedCode: confirmed,
+    proposal: confirmed ?? (isCode(p.proposal) ? p.proposal : [1, 1, 1]),
+    selectedVerifierIndex: selectable ? selected : null,
+    mode: problem.mode,
+    hash: problem.hash,
+    par: problem.par,
+  };
 }
 
 export const useGameStore = create<GameState>()(
@@ -118,7 +192,7 @@ export const useGameStore = create<GameState>()(
 
       testVerifier: () => {
         const { confirmedCode, verifiers, selectedVerifierIndex, currentRound, records } = get();
-        if (!confirmedCode || selectedVerifierIndex === null) return null;
+        if (!confirmedCode || selectedVerifierIndex === null || !verifiers[selectedVerifierIndex]) return null;
         const round = records.filter((r) => r.round === currentRound);
         if (round.length >= 3 || round.some((r) => r.cardIndex === selectedVerifierIndex)) return null;
         const result = verifiers[selectedVerifierIndex].fn(confirmedCode);
@@ -196,6 +270,7 @@ export const useGameStore = create<GameState>()(
     }),
     {
       name: "turing-machine-game",
+      storage: gameStorage,
       partialize: (state) => ({
         lawIds: state.verifiers.map((v) => v.lawId),
         records: state.records,
@@ -214,35 +289,7 @@ export const useGameStore = create<GameState>()(
         ind: state.problem?.ind,
         fake: state.problem?.fake,
       }),
-      merge: (persisted, current) => {
-        if (!persisted) return current;
-        const p = persisted as PersistedState;
-        const lawIds = p.lawIds ?? [];
-        const verifiers = rebuildVerifiers(lawIds);
-        const problem: Problem | null = p.secretCode
-          ? {
-              secretCode: p.secretCode, verifiers, ind: p.ind ?? [], mode: p.mode ?? 0,
-              difficulty: p.difficulty, fake: p.fake, hash: p.hash ?? "", par: p.par ?? 0,
-            }
-          : null;
-        return {
-          ...current,
-          problem,
-          verifiers,
-          displayOrder: problem ? buildDisplayOrder(problem.ind, problem.mode, problem.fake) : [],
-          records: p.records ?? [],
-          markers: p.markers ?? {},
-          phase: p.phase ?? "idle",
-          gamePhase: p.gamePhase ?? "code-input",
-          confirmedCode: p.confirmedCode ?? null,
-          proposal: p.proposal ?? [1, 1, 1],
-          selectedVerifierIndex: p.selectedVerifierIndex ?? null,
-          currentRound: p.currentRound ?? 1,
-          mode: p.mode ?? 0,
-          hash: p.hash ?? "",
-          par: p.par ?? 0,
-        };
-      },
+      merge: restoreGame,
     },
   ),
 );

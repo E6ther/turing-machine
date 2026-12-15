@@ -92,7 +92,7 @@ export function Setup() {
       const api = await fetchRandomProblem(settings);
       const problem = resolveProblem(api);
       setProblem(problem);
-      navigate(gamePath(problem.hash));
+      navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
       alert("获取题目失败: " + (e instanceof Error ? e.message : String(e)));
     } finally {
@@ -108,7 +108,7 @@ export function Setup() {
       const api = await fetchProblemByHash(trimmed);
       const problem = resolveProblem(api);
       setProblem(problem);
-      navigate(gamePath(problem.hash));
+      navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
       alert("未找到该谜题: " + (e instanceof Error ? e.message : String(e)));
     } finally {

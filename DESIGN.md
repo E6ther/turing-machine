@@ -19,6 +19,7 @@
 ```
 turing-machine/
 ├── src/
+│   ├── assets/criteriacards/   # 48 张原始 PNG 标准卡
 │   ├── core/                   # 纯游戏逻辑（零 UI 依赖）
 │   │   ├── types.ts            # 所有类型定义
 │   │   ├── lawMap.ts           # law ID → 验证函数映射表
@@ -45,7 +46,9 @@ turing-machine/
 │   └── main.tsx
 ├── public/
 │   └── images/
-│       └── criteriacards/      # 48 张标准卡图片 (PNG)
+│       └── criteriacards/      # 自动生成的 WebP 缩略图和高清图
+├── scripts/prepare-cards.mjs   # 开发和构建前生成卡图
+├── tests/game.test.mjs         # npm test 运行规则、计分和存档测试
 └── package.json
 ```
 
@@ -117,7 +120,7 @@ interface TestRecord {
 下标 0 → A, 下标 1 → B, 下标 2 → C, 下标 3 → D, ...
 ```
 
-卡片图片路径：`/images/criteriacards/TM_GameCards_CNS-{两位数字}.png`
+`npm run dev` 和 `npm run build` 会先调用 Sharp，按需从原始 PNG 生成两种尺寸的 WebP。卡片区只加载接近可视范围的 `images/criteriacards/01-small.webp`（宽 600 像素），放大时才请求 `01-full.webp`（宽 1042 像素）。这些路径相对于 Vite 的部署目录。更换原图后可运行 `npm run predev` 手动更新，生成文件无需提交。
 
 ---
 
@@ -219,20 +222,20 @@ displayOrder 各模式构造:
 | `submitFinalAnswer(code)` | [提交] 弹窗 | 比对 code 与 secretCode → solved / failed |
 | `backToCodeInput()` | [返回] | 从验证阶段退回编码阶段（不递增轮次） |
 | `cycleMarker(col, d)` | 标记框点击 | 循环切换标记状态：无→✓(绿)→✗(红)→无 |
-| `clearState()` | 重置 | 全部清空 |
+| `clearState()` | 确认放弃本局并返回首页 | 全部清空 |
 
 ### 持久化
 
 使用 Zustand `persist` 中间件，通过 `partialize` 只存储可序列化的字段，`merge` 回调在加载时重建非序列化字段：
 
 ```
-持久化字段: lawIds(替代verifiers), records, markers, phase, gamePhase, confirmedCode, proposal, selectedVerifierIndex, currentRound, mode, hash, secretCode, ind, fake
-重建字段:   verifiers = rebuildVerifiers(lawIds)  // 通过 getLawFn 还原函数引用
-            problem = 从 secretCode/ind/fake/hash 重建
+持久化字段: lawIds(替代verifiers), records, markers, phase, gamePhase, confirmedCode, proposal, selectedVerifierIndex, currentRound, mode, difficulty, par, hash, secretCode, ind, fake
+重建字段:   problem = resolveProblem(...)  // 校验题目并重建验证函数
+            verifiers = problem.verifiers
             displayOrder = buildDisplayOrder(ind, mode, fake)
 ```
 
-Home 页面在挂载时检查 localStorage 中是否有 phase===playing 的存档，若有则自动跳转到 /game 继续游戏。
+PuzzleRoute 在进入首页时自动恢复进行中的对局。恢复时重新计算历史提问结果，跳过无效记录。刷新结算页会保留本局结果，重新打开已完成题目的分享链接则开始新一局。
 
 ### displayOrder 构造规则
 

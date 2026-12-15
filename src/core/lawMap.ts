@@ -65,9 +65,16 @@ registerLaw(67, (c) => sum(c, 0, 1, 2) > 6);    // 大于6
 registerLaw(74, (c) => sum(c, 0, 1, 2) < 6);    // 小余6
 registerLaw(81, (c) => new Set(c).size !== 2); // 去重后1个或3个数字为真（没有成对）
 registerLaw(82, (c) => new Set(c).size === 2); // 有一对数字
-registerLaw(83, (c) => !hasPairAsc(c)); // 没有升序数列
-registerLaw(84, (c) => hasPairAsc(c));  // 有2个数字为升序
-// 注：没有三个数字为升序的 law（如 123、234、345），后续若标准卡需要可创建虚拟 ID
+// 24、25 号卡取最长的同向连续数列。123 为三位，121 折返只算两位。
+function sequenceLength([a, b, c]: Code, allowDescending = false) {
+  const first = b - a;
+  const second = c - b;
+  const consecutive = (step: number) => step === 1 || (allowDescending && step === -1);
+  if (first === second && consecutive(first)) return 3;
+  return consecutive(first) || consecutive(second) ? 2 : 0;
+}
+registerLaw(83, (c) => sequenceLength(c) === 0);
+registerLaw(84, (c) => sequenceLength(c) === 2);
 const evenCount = (c: Code) => c.filter(d => d % 2 === 0).length;
 registerLaw(85, (c) => evenCount(c) === 0); // 三个奇数
 registerLaw(86, (c) => evenCount(c) === 1); // 一偶两奇
@@ -97,13 +104,9 @@ registerLaw(118, (c) => c[2] < c[0] && c[2] < c[1]); // 紫最小
 registerLaw(119, (c) => new Set(c).size === 1); // 三个重复数字
 registerLaw(120, (c) => new Set(c).size === 2); // 两个重复数字
 registerLaw(121, (c) => new Set(c).size === 3); // 没有重复数字
-const hasPairAsc = (c: Code) => c[1] === c[0] + 1 || c[2] === c[1] + 1;
-const hasPairDesc = (c: Code) => c[1] === c[0] - 1 || c[2] === c[1] - 1;
-const hasTripleAsc = (c: Code) => c[1] === c[0] + 1 && c[2] === c[1] + 1;
-const hasTripleDesc = (c: Code) => c[1] === c[0] - 1 && c[2] === c[1] - 1;
-registerLaw(122, (c) => !hasPairAsc(c) && !hasPairDesc(c)); // 没有升序或降序数列
-registerLaw(123, (c) => hasPairAsc(c) || hasPairDesc(c));   // 两个数字为升序或降序
-registerLaw(124, (c) => hasTripleAsc(c) || hasTripleDesc(c)); // 三个数字为升序或降序
+registerLaw(122, (c) => sequenceLength(c, true) === 0);
+registerLaw(123, (c) => sequenceLength(c, true) === 2);
+registerLaw(124, (c) => sequenceLength(c, true) === 3);
 registerLaw(125, (c) => c[0] >= c[1] && c[0] >= c[2]); // 蓝色并列最大
 registerLaw(126, (c) => c[1] >= c[0] && c[1] >= c[2]); // 黄色并列最大
 registerLaw(127, (c) => c[2] >= c[0] && c[2] >= c[1]); // 紫色并列最大
@@ -129,4 +132,4 @@ registerLaw(144, (c) => c[1] < c[0]);   // 黄<蓝
 registerLaw(201, (c) => c.filter(d => d === 1).length === 3); // 三个数字1
 registerLaw(202, (c) => c.filter(d => d === 3).length === 3); // 三个数字3
 registerLaw(203, (c) => c.filter(d => d === 4).length === 3); // 三个数字4
-registerLaw(204, (c) => hasTripleAsc(c));                     // 3个数字为升序
+registerLaw(204, (c) => sequenceLength(c) === 3);
