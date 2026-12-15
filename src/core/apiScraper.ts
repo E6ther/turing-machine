@@ -30,26 +30,19 @@ function generateUUID(): string {
   });
 }
 
-const TARGET = "https://turingmachine.info/api/api.php";
+const API_URL = import.meta.env.PROD
+  ? "https://turing-api.e6ther.workers.dev/api/api.php"
+  : "/api/api.php";
 
-const PROXY_LIST = [
-  (u: string) => u,
-  (u: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-  (u: string) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
-  (u: string) => `https://corsproxy.org/?${encodeURIComponent(u)}`,
-  (u: string) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-];
+async function fetchApi(params: URLSearchParams): Promise<ApiResponse> {
+  // 线上由 Worker 生成 UUID，本地 Vite 代理直接转发请求。
+  if (import.meta.env.DEV) params.set("uuid", generateUUID());
 
-const headers = {
-  Referer: "https://turingmachine.info/",
-  Origin: "https://turingmachine.info",
-};
-
-async function tryFetch(url: string, timeoutMs: number): Promise<ApiResponse> {
   const controller = new AbortController();
+  const timeoutMs = import.meta.env.PROD ? 15000 : 10000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal, headers });
+    const res = await fetch(`${API_URL}?${params}`, { signal: controller.signal });
     const text = await res.text();
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 100)}`);
     const data: ApiResponse = JSON.parse(text);
@@ -60,37 +53,14 @@ async function tryFetch(url: string, timeoutMs: number): Promise<ApiResponse> {
   }
 }
 
-async function fetchApi(params: string): Promise<ApiResponse> {
-  const targetUrl = `${TARGET}?${params}`;
-
-  if (!import.meta.env.PROD) {
-    return tryFetch(`/api/api.php?${params}`, 10000);
-  }
-
-  const urls = PROXY_LIST.map((fn) => fn(targetUrl));
-  const attempts: Promise<ApiResponse>[] = urls.map((url) =>
-    tryFetch(url, 15000).then((data) => {
-      console.log("[API] OK:", url.slice(0, 120));
-      return data;
-    })
-  );
-  try {
-    return await Promise.any(attempts);
-  } catch {
-    throw new Error("所有请求方式均失败，可能是网络或CORS限制");
-  }
-}
-
 export async function fetchRandomProblem(settings?: GameSettings): Promise<ApiResponse> {
-  const uuid = generateUUID();
   const params = settings
-    ? `uuid=${uuid}&m=${settings.m}&d=${settings.d}&n=${settings.n}`
-    : `uuid=${uuid}&s=0`;
+    ? new URLSearchParams({ m: String(settings.m), d: String(settings.d), n: String(settings.n) })
+    : new URLSearchParams({ s: "0" });
   return fetchApi(params);
 }
 
 export async function fetchProblemByHash(hash: string): Promise<ApiResponse> {
-  const uuid = generateUUID();
-  const h = hash.replace(/^#/, "").trim();
-  return fetchApi(`uuid=${uuid}&h=${encodeURIComponent(h)}`);
+  const h = hash.replace(/\s+/g, "").replace(/^#/, "").toUpperCase();
+  return fetchApi(new URLSearchParams({ h }));
 }
