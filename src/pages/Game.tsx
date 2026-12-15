@@ -31,8 +31,9 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
 
   const [notes, setNotes] = useState<"history" | "marks" | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const finalView = phase === "solved" ? "correct" : "answer-revealed";
   const [submitView, setSubmitView] = useState<SubmitView | null>(
-    finishedAttempt ? (phase === "solved" ? "correct" : "answer-revealed") : null
+    finishedAttempt ? finalView : null
   );
   const [submitCode, setSubmitCode] = useState<Code>(finishedAttempt ?? [1, 1, 1]);
 
@@ -41,11 +42,16 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   const { hash, mode, difficulty, verifiers } = problem;
   const round = records.filter(record => record.round === currentRound);
   const results = verifiers.map((_, i) => round.find(record => record.cardIndex === i)?.result);
-  const canSelect = phase === "playing" && gamePhase === "verifier-select" && round.length < 3;
+  const playing = phase === "playing";
+  const canSelect = playing && gamePhase === "verifier-select" && round.length < 3;
   const history = <TestHistory records={records} totalCards={verifiers.length} />;
 
+  function goHome() {
+    navigate("/", { replace: true });
+  }
+
   function showResult(view: "correct" | "answer-revealed") {
-    useGameStore.setState({ phase: view === "correct" ? "solved" : "failed" });
+    useGameStore.setState({ phase: view === "correct" ? "solved" : "failed", selectedVerifierIndex: null });
     // 仅当前历史条目恢复结算，分享链接本身不含答案或进度。
     navigate(gamePath(hash), { replace: true, state: { finishedHash: hash, attempt: submitCode } });
   }
@@ -53,7 +59,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   return (
     <div className="game">
       <header className="game-header">
-        <button className="home-key" onClick={() => setLeaving(true)}>
+        <button className="home-key" onClick={playing ? () => setLeaving(true) : goHome}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           首页
         </button>
@@ -71,7 +77,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         <aside className="side-history">{history}</aside>
         <div className="play-area">
           <VerifierPanel
-            displayOrder={displayOrder} results={results} selected={selected}
+            displayOrder={displayOrder} results={results} selected={playing ? selected : null}
             canSelect={canSelect} onSelect={selectVerifier}
           />
           <div className="notes-tools">
@@ -84,7 +90,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
               数字标记
             </button>
           </div>
-          {phase === "playing" || submitView ? (
+          {playing ? (
             <GameControls
               results={results}
               questionCount={round.length}
@@ -94,10 +100,19 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
               }}
             />
           ) : (
-            <div className="console-panel">
-              <strong>{phase === "solved" ? "正确！" : "错误"}</strong>
-              <button className="key primary" onClick={() => navigate("/")}>再来一局</button>
-            </div>
+            <section className="console-panel review-panel" aria-label="复盘">
+              <strong>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="5" y="10" width="14" height="11" rx="2" />
+                  <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+                </svg>
+                本局已结束
+              </strong>
+              <div className="answer-actions">
+                <button className="key primary" onClick={() => setSubmitView(finalView)}>查看结算</button>
+                <button className="key" onClick={goHome}>回到首页</button>
+              </div>
+            </section>
           )}
         </div>
         <aside className="side-marks"><MarkersBox /></aside>
@@ -112,7 +127,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
               <button className="key primary" onClick={() => setLeaving(false)}>继续游戏</button>
               <button className="key" onClick={() => {
                 clearState();
-                navigate("/", { replace: true });
+                goHome();
               }}>放弃并返回</button>
             </div>
           </section>
@@ -125,7 +140,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         </GameDialog>
       )}
 
-      {submitView === "input" && (
+      {playing && submitView === "input" && (
         <GameDialog label="提交最终答案" onDismiss={() => setSubmitView(null)}>
           <section className="answer-sheet paper">
             <h2>提交最终答案</h2>
@@ -148,7 +163,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         <GameDialog
           key={submitView}
           label={submitView === "incorrect" ? "密码错误" : "本局结算"}
-          onDismiss={submitView === "incorrect" ? () => setSubmitView(null) : undefined}
+          onDismiss={() => setSubmitView(null)}
         >
           <ResultPanel
             view={submitView}
@@ -157,7 +172,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
             attempt={submitCode}
             onContinue={() => setSubmitView(null)}
             onReveal={() => showResult("answer-revealed")}
-            onHome={() => navigate("/", { replace: true })}
+            onHome={goHome}
           />
         </GameDialog>
       )}

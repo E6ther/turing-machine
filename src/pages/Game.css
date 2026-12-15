@@ -386,6 +386,14 @@ html:has(.game) { overflow-y: auto; }
 .answer-actions, .answer-share { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .answer-actions button { flex: 1; }
 .answer-share { font-weight: bold; }
+.review-panel strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.review-panel .answer-actions { width: min(100%, 320px); }
 
 @media (hover: hover) {
   .game :is(.key, .code-row button, .letter-keys button, .notes-tools button, .share-key):enabled:hover {

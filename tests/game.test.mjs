@@ -119,6 +119,37 @@ test("恢复提案、提问、标记与极限模式的卡组，每轮最多问�
   assert.equal(state().records.length, 3);
 });
 
+test("答错仍可推理，答对或揭晓后锁定对局，复盘标记可保存", async () => {
+  for (const phase of ["solved", "failed"]) {
+    state().setProblem(problem);
+    assert.equal(state().submitFinalAnswer([1, 1, 1]), false);
+    state().confirmCode();
+    state().selectVerifier(0);
+    assert.notEqual(state().testVerifier(), null);
+    state().selectVerifier(1);
+    store.setState({ phase });
+
+    const checkLocked = () => {
+      const before = state();
+      assert.equal(state().testVerifier(), null);
+      assert.equal(state().submitFinalAnswer(problem.secretCode), false);
+      state().setProposal([4, 4, 4]);
+      state().confirmCode();
+      state().selectVerifier(2);
+      state().backToCodeInput();
+      state().nextRound();
+      assert.equal(state(), before);
+    };
+    checkLocked();
+    state().cycleMarker(0, 2);
+    await restore(storage.get(key));
+    assert.equal(state().phase, phase);
+    assert.equal(state().markers["0-2"], 2);
+    assert.equal(state().records.length, 1);
+    checkLocked();
+  }
+});
+
 test("损坏的题目或未知验证器不会进入游戏，越界选择不会破坏进度", async () => {
   state().setProblem(problem);
   const save = JSON.parse(storage.get(key));

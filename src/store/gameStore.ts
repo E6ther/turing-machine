@@ -176,21 +176,28 @@ export const useGameStore = create<GameState>()(
         markers: {},
       }),
 
-      setProposal: (code) => set({ proposal: code }),
+      setProposal: (code) => {
+        if (get().phase === "playing") set({ proposal: code });
+      },
 
-      confirmCode: () =>
+      confirmCode: () => {
+        if (get().phase !== "playing") return;
         set((s) => ({
           confirmedCode: [...s.proposal] as Code,
           gamePhase: "verifier-select",
           selectedVerifierIndex: null,
-        })),
+        }));
+      },
 
-      selectVerifier: (index) =>
+      selectVerifier: (index) => {
+        if (get().phase !== "playing") return;
         set((s) => ({
           selectedVerifierIndex: s.selectedVerifierIndex === index ? null : index,
-        })),
+        }));
+      },
 
       testVerifier: () => {
+        if (get().phase !== "playing") return null;
         const { confirmedCode, verifiers, selectedVerifierIndex, currentRound, records } = get();
         if (!confirmedCode || selectedVerifierIndex === null || !verifiers[selectedVerifierIndex]) return null;
         const round = records.filter((r) => r.round === currentRound);
@@ -210,8 +217,8 @@ export const useGameStore = create<GameState>()(
       },
 
       submitFinalAnswer: (code) => {
-        const { problem } = get();
-        if (!problem) return false;
+        const { phase, problem } = get();
+        if (phase !== "playing" || !problem) return false;
         return (
           code[0] === problem.secretCode[0] &&
           code[1] === problem.secretCode[1] &&
@@ -219,20 +226,24 @@ export const useGameStore = create<GameState>()(
         );
       },
 
-      backToCodeInput: () =>
+      backToCodeInput: () => {
+        if (get().phase !== "playing") return;
         set({
           confirmedCode: null,
           gamePhase: "code-input",
           selectedVerifierIndex: null,
-        }),
+        });
+      },
 
-      nextRound: () =>
+      nextRound: () => {
+        if (get().phase !== "playing") return;
         set((s) => ({
           confirmedCode: null,
           gamePhase: "code-input",
           selectedVerifierIndex: null,
           currentRound: s.currentRound + 1,
-        })),
+        }));
+      },
 
       setMarkers: (markers) => set({ markers }),
 
