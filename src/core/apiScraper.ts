@@ -1,4 +1,5 @@
 import type { ApiResponse } from "./types";
+import { normalizeHash } from "./puzzleLink";
 
 export interface GameSettings {
   m: number;
@@ -34,7 +35,7 @@ const API_URL = import.meta.env.PROD
   ? "https://turing-api.e6ther.workers.dev/api/api.php"
   : "/api/api.php";
 
-async function fetchApi(params: URLSearchParams): Promise<ApiResponse> {
+async function fetchApi(params: URLSearchParams, signal?: AbortSignal): Promise<ApiResponse> {
   // 线上由 Worker 生成 UUID，本地 Vite 代理直接转发请求。
   if (import.meta.env.DEV) params.set("uuid", generateUUID());
 
@@ -42,7 +43,9 @@ async function fetchApi(params: URLSearchParams): Promise<ApiResponse> {
   const timeoutMs = import.meta.env.PROD ? 15000 : 10000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${API_URL}?${params}`, { signal: controller.signal });
+    const res = await fetch(`${API_URL}?${params}`, {
+      signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+    });
     const text = await res.text();
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 100)}`);
     const data: ApiResponse = JSON.parse(text);
@@ -60,7 +63,9 @@ export async function fetchRandomProblem(settings?: GameSettings): Promise<ApiRe
   return fetchApi(params);
 }
 
-export async function fetchProblemByHash(hash: string): Promise<ApiResponse> {
-  const h = hash.replace(/\s+/g, "").replace(/^#/, "").toUpperCase();
-  return fetchApi(new URLSearchParams({ h }));
+export async function fetchProblemByHash(hash: string, signal?: AbortSignal): Promise<ApiResponse> {
+  const h = normalizeHash(hash);
+  const data = await fetchApi(new URLSearchParams({ h }), signal);
+  if (normalizeHash(data.hash) !== h) throw new Error("返回的题号与请求不一致");
+  return data;
 }

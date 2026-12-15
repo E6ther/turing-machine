@@ -24,6 +24,17 @@ html:has(.home) {
   margin-block: auto;
 }
 
+.puzzle-entry {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  max-width: 25rem;
+  margin-block: auto;
+}
+.puzzle-entry h2 { font-weight: 900; font-size: clamp(1.4rem, 6vw, 2rem); }
+.puzzle-entry p { color: #46645d; line-height: 1.75; text-wrap: balance; }
+.puzzle-entry .home-actions { margin-top: 1rem; }
+
 .home-decoder {
   width: min(79vw, 43dvh, 26rem);
   margin-bottom: 1.25rem;

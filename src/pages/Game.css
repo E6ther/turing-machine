@@ -56,6 +56,8 @@ html:has(.game) { overflow-y: auto; }
   min-height: 36px;
   font-size: .875rem;
 }
+.game-header .puzzle-number { font: inherit; letter-spacing: inherit; }
+.game-header .puzzle-number svg, .answer-share .puzzle-number svg { display: none; }
 .home-key { padding-right: 1.25rem; border-right: 1px solid var(--line); }
 .share-key {
   min-width: 76px;

@@ -1,4 +1,6 @@
 import type { Problem, TestRecord } from "./types";
+import { MODES, DIFFICULTIES } from "./constants";
+import { normalizeHash, puzzleLink } from "./puzzleLink";
 
 type Cell = boolean | null;
 
@@ -27,16 +29,24 @@ export function summarizeResult(problem: Problem, records: TestRecord[]) {
   return { player, machine, won, comparison, rounds: [...rounds] };
 }
 
-export function shareResult(hash: string, result: ReturnType<typeof summarizeResult>) {
+export function shareResult(problem: Problem, result: ReturnType<typeof summarizeResult>) {
+  const { hash, mode, difficulty, verifiers } = problem;
   const { player, machine, rounds, won } = result;
   const grid = rounds.map(([, row]) =>
     row.map(cell => cell === null ? "⬜" : cell ? "🟩" : "🟥").join("")
   );
   return [
-    `Turing Machine #${hash.replace(/\s+/g, "")}`,
-    won ? "我打败了图灵机！" : "密码破解成功，这次图灵机赢了。",
-    `我  ${player.rounds} 轮 ${player.questions} 问`,
-    `图灵机  ${machine.rounds} 轮 ${machine.questions} 问`,
+    `🤖 Turing Machine #${normalizeHash(hash)}`,
+    won ? "🎉 我打败了图灵机！" : "😎 这次图灵机赢了！",
+    "",
+    `${MODES[mode]}模式 · ${DIFFICULTIES[difficulty]}难度 · ${verifiers.length} 个验证器`,
+    "",
+    `🙋 我：${player.rounds} 轮 ${player.questions} 问`,
+    `🤖 图灵机：${machine.rounds} 轮 ${machine.questions} 问`,
+    "",
     ...grid,
+    "",
+    won ? "你能比我更快吗？" : "你能打败它吗？",
+    puzzleLink(hash),
   ].join("\n");
 }

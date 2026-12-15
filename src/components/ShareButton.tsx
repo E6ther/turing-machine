@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { normalizeHash, puzzleLink } from "../core/puzzleLink";
 
 type ShareProps = { hash: string; showNumber?: boolean } | { score: string };
 
@@ -6,14 +7,15 @@ export function ShareButton(props: ShareProps) {
   const [copied, setCopied] = useState(false);
   const score = "score" in props;
   const showNumber = !score && props.showNumber;
+  const action = score ? "复制战绩（不含密码）" : showNumber ? "复制题号" : "复制题目链接";
   async function copy() {
-    const text = score ? props.score : "#" + props.hash.replace(/\s+/g, "");
+    const text = score ? props.score : showNumber ? "#" + normalizeHash(props.hash) : puzzleLink(props.hash);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt(score ? "复制战绩（不含密码）" : "请复制题号", text);
+      window.prompt(action, text);
     }
   }
 
@@ -29,11 +31,17 @@ export function ShareButton(props: ShareProps) {
   }
 
   return (
-    <button className={showNumber ? undefined : "share-key"} onClick={copy} aria-live="polite" title="复制题号">
+    <button className={showNumber ? "puzzle-number" : "share-key"} onClick={copy} aria-live="polite" title={action}>
       {showNumber && (copied ? "已复制题号" : "#" + props.hash.trim())}
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="8" y="8" width="12" height="13" rx="2"/>
-        <path d="M15 8V5q0-2-2-2H5Q3 3 3 5v9q0 2 2 2h3"/>
+        {showNumber ? (
+          <>
+            <rect x="8" y="8" width="12" height="13" rx="2"/>
+            <path d="M15 8V5q0-2-2-2H5Q3 3 3 5v9q0 2 2 2h3"/>
+          </>
+        ) : (
+          <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2"/>
+        )}
       </svg>
       {!showNumber && (copied ? "已复制" : "分享")}
     </button>

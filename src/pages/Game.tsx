@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import type { Code } from "../core/types";
+import { MODES, DIFFICULTIES } from "../core/constants";
 import { useGameStore } from "../store/gameStore";
 import { CodeInput } from "../components/CodeInput";
 import { ResultPanel, type ResultProps } from "../components/ResultPanel";
@@ -11,9 +12,6 @@ import { TestHistory } from "../components/TestHistory";
 import { MarkersBox } from "../components/MarkersBox";
 import { ShareButton } from "../components/ShareButton";
 import "./Game.css";
-
-const MODES = ["经典", "极限", "噩梦"];
-const DIFFICULTIES = ["简单", "标准", "困难"];
 
 type SubmitView = "input" | ResultProps["view"];
 
@@ -42,19 +40,19 @@ export function Game() {
   const canSelect = phase === "playing" && gamePhase === "verifier-select" && round.length < 3;
   const history = <TestHistory records={records} totalCards={verifiers.length} />;
 
-  function finish(result: "solved" | "failed") {
-    useGameStore.setState({ phase: result });
-    navigate("/");
+  function showResult(view: "correct" | "answer-revealed") {
+    useGameStore.setState({ phase: view === "correct" ? "solved" : "failed" });
+    setSubmitView(view);
   }
 
   return (
     <div className="game">
       <header className="game-header">
-        <button className="home-key" onClick={() => { clearState(); navigate("/"); }}>
+        <button className="home-key" onClick={() => { clearState(); navigate("/", { replace: true }); }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           首页
         </button>
-        <h1>#{hash.trim()}</h1>
+        <h1><ShareButton hash={hash} showNumber /></h1>
         <ShareButton hash={hash} />
         <div className="game-info">
           <span className="game-mode">{MODES[mode]}</span>
@@ -81,7 +79,7 @@ export function Game() {
               数字标记
             </button>
           </div>
-          {phase === "playing" ? (
+          {phase === "playing" || submitView ? (
             <GameControls
               results={results}
               questionCount={round.length}
@@ -110,11 +108,14 @@ export function Game() {
         <GameDialog label="提交最终答案" onDismiss={() => setSubmitView(null)}>
           <section className="answer-sheet paper">
             <h2>提交最终答案</h2>
-            <div className="answer-share">#{hash.trim()} <ShareButton hash={hash} /></div>
+            <div className="answer-share"><ShareButton hash={hash} showNumber /><ShareButton hash={hash} /></div>
             <CodeInput value={submitCode} onChange={setSubmitCode} />
             <div className="answer-actions">
               <button className="key" onClick={() => setSubmitView(null)}>取消</button>
-              <button className="key primary" onClick={() => setSubmitView(submitFinalAnswer(submitCode) ? "correct" : "incorrect")}>
+              <button className="key primary" onClick={() => {
+                if (submitFinalAnswer(submitCode)) showResult("correct");
+                else setSubmitView("incorrect");
+              }}>
                 提交
               </button>
             </div>
@@ -134,8 +135,8 @@ export function Game() {
             records={records}
             attempt={submitCode}
             onContinue={() => setSubmitView(null)}
-            onReveal={() => setSubmitView("answer-revealed")}
-            onHome={() => finish(submitView === "correct" ? "solved" : "failed")}
+            onReveal={() => showResult("answer-revealed")}
+            onHome={() => navigate("/", { replace: true })}
           />
         </GameDialog>
       )}

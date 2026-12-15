@@ -179,7 +179,7 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
           ) : (
             <>
               <button className={correct ? "key" : "key primary"} onClick={onHome}>回到首页</button>
-              {correct && <ShareButton score={shareResult(problem.hash, result)} />}
+              {correct && <ShareButton score={shareResult(problem, result)} />}
             </>
           )}
         </div>

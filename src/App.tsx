@@ -1,16 +1,15 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { Home } from "./pages/Home";
 import { Setup } from "./pages/Setup";
-import { Game } from "./pages/Game";
+import { PuzzleRoute } from "./pages/PuzzleRoute";
 
 function App() {
   const basename = import.meta.env.BASE_URL.replace(/\/$/, "");
   return (
     <BrowserRouter basename={basename}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<PuzzleRoute />} />
         <Route path="/setup" element={<Setup />} />
-        <Route path="/game" element={<Game />} />
+        <Route path="/game" element={<PuzzleRoute />} />
       </Routes>
     </BrowserRouter>
   );

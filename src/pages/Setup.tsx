@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchRandomProblem, fetchProblemByHash, type GameSettings } from "../core/apiScraper";
 import { resolveProblem } from "../core/machine";
+import { gamePath } from "../core/puzzleLink";
 import { useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
 import "./Setup.css";
@@ -89,13 +90,9 @@ export function Setup() {
     try {
       const settings: GameSettings = { m: mode, d: difficulty, n: verifierCount };
       const api = await fetchRandomProblem(settings);
-      console.debug("[API 原始响应]", api);
       const problem = resolveProblem(api);
-      console.debug("[解析后验证器]", problem.verifiers.map((v) => ({
-        lawId: v.lawId,
-      })));
       setProblem(problem);
-      navigate("/game");
+      navigate(gamePath(problem.hash));
     } catch (e) {
       alert("获取题目失败: " + (e instanceof Error ? e.message : String(e)));
     } finally {
@@ -111,7 +108,7 @@ export function Setup() {
       const api = await fetchProblemByHash(trimmed);
       const problem = resolveProblem(api);
       setProblem(problem);
-      navigate("/game");
+      navigate(gamePath(problem.hash));
     } catch (e) {
       alert("未找到该谜题: " + (e instanceof Error ? e.message : String(e)));
     } finally {

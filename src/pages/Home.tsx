@@ -1,24 +1,9 @@
-import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import decoder from "../assets/decoder.svg";
 import "./Home.css";
 
 export function Home() {
   const navigate = useNavigate();
-
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem("turing-machine-game");
-      if (raw) {
-        const data = JSON.parse(raw);
-        if (data?.state?.phase === "playing") {
-          navigate("/game", { replace: true });
-        }
-      }
-    } catch {
-      // 无法读取本地进度时，仍允许从首页开始游戏。
-    }
-  }, [navigate]);
 
   return (
     <div className="home">
