@@ -1,5 +1,6 @@
 import { ConnectionError, fetchProblemByHash, fetchRandomProblem, type GameSettings } from "./apiScraper";
 import { DIFFICULTIES, MODES } from "./constants";
+import { challengeDay, parseDailyHash } from "./daily";
 import { localProblem, newLocalProblem } from "./localPuzzle";
 import { resolveProblem } from "./machine";
 import { isPuzzleHash, normalizeHash, parseLocalHash } from "./puzzleLink";
@@ -28,6 +29,8 @@ export async function startProblem(settings: GameSettings, local: boolean) {
 export async function openProblem(input: string, signal?: AbortSignal) {
   const hash = normalizeHash(input);
   if (!isPuzzleHash(hash)) throw new Error("题号格式不正确");
+  const day = parseDailyHash(hash);
+  if (day !== null && day > challengeDay()) throw new Error("这期每日挑战尚未开放，北京时间当天凌晨 4 点更新。");
   if (parseLocalHash(hash)) return localProblem(hash);
   return loadOfficial(fetchProblemByHash(hash, signal), "#" + hash, signal);
 }

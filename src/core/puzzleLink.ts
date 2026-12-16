@@ -1,4 +1,5 @@
 import type { GameSettings } from "./apiScraper";
+import { parseDailyHash } from "./daily";
 
 export function normalizeHash(hash: string) {
   return hash.replace(/\s+/g, "").replace(/^#/, "").toUpperCase();
@@ -16,6 +17,8 @@ export function localHash({ m, d, n }: GameSettings, seed: number) {
 }
 
 export function parseLocalHash(hash: string) {
+  const day = parseDailyHash(hash);
+  if (day !== null) return { m: 0, d: 1, n: 6, seed: day };
   if (!/^L1[A-I][456][A-Z0-9]{6}$/.test(hash)) return null;
   const index = hash.charCodeAt(2) - 65;
   return { m: Math.floor(index / 3), d: index % 3, n: Number(hash[3]), seed: parseInt(hash.slice(4), 36) };

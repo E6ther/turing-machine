@@ -1,6 +1,82 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import decoder from "../assets/decoder.svg";
+import { challengeDate, challengeDay, dailyHash, dailyHashForDate, dailyProgress, nextChallengeAt } from "../core/daily";
+import { gamePath } from "../core/puzzleLink";
+import { GameDialog } from "../components/GameDialog";
 import "./Home.css";
+
+function today() {
+  const day = challengeDay();
+  return { day, ...dailyProgress(day) };
+}
+
+function DailyChallenge() {
+  const navigate = useNavigate();
+  const [{ day, solved, streak }, setToday] = useState(today);
+  const [archive, setArchive] = useState(false);
+  const date = challengeDate(day);
+
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      const current = today();
+      setToday(current);
+      timer = window.setTimeout(refresh, nextChallengeAt(current.day) - Date.now());
+    }
+    // 手机挂起或浏览器恢复页面时，计时器可能没有在切日时触发。
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("storage", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("storage", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  function play(hash: string) {
+    navigate(gamePath(hash), { replace: true });
+  }
+
+  return (
+    <>
+      <button className="daily-button" onClick={() => play(dailyHash(challengeDay()))}>
+        <time className="daily-calendar" dateTime={date}>
+          <span>{Number(date.slice(5, 7))} 月</span>{date.slice(8)}
+        </time>
+        <span className="daily-text">
+          <span>每日挑战{solved && <b>已完成</b>}</span>
+          <small>标准 · 6 个验证器{streak > 0 && ` · 连续 ${streak} 天`}</small>
+        </span>
+      </button>
+      <button className="archive-button" onClick={() => setArchive(true)} aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 11a9 9 0 1 1 2.7 7.5M3 5v6h6M12 7v5l3 2" />
+        </svg>
+        往期挑战
+      </button>
+      {archive && (
+        <GameDialog label="往期挑战" onDismiss={() => setArchive(false)}>
+          <form className="daily-form" onSubmit={event => {
+            event.preventDefault();
+            const selected = new FormData(event.currentTarget).get("date") as string;
+            play(dailyHashForDate(selected));
+          }}>
+            <label htmlFor="daily-date">往期挑战</label>
+            <input id="daily-date" type="date" name="date" required min="1970-01-01"
+              max={challengeDate(day - 1)} defaultValue={challengeDate(day - 1)} />
+            <button>开始挑战</button>
+          </form>
+        </GameDialog>
+      )}
+    </>
+  );
+}
 
 export function Home() {
   const navigate = useNavigate();
@@ -18,6 +94,7 @@ export function Home() {
             </svg>
             开始新游戏
           </button>
+          <DailyChallenge />
           <a href={`${import.meta.env.BASE_URL}rules_CNS.pdf`} target="_blank" rel="noopener noreferrer">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
               <path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6v14" />

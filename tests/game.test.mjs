@@ -22,6 +22,8 @@ globalThis.window = {
 const { getLawFn } = await vite.ssrLoadModule("/src/core/lawMap.ts");
 const { getCard } = await vite.ssrLoadModule("/src/core/criteriaCards.ts");
 const { ALL_CODES } = await vite.ssrLoadModule("/src/core/constants.ts");
+const { challengeDay, challengeDate, dailyHash, parseDailyHash, nextChallengeAt, completeDaily, dailyProgress } =
+  await vite.ssrLoadModule("/src/core/daily.ts");
 const { summarizeResult, shareResult } = await vite.ssrLoadModule("/src/core/result.ts");
 const { localHash, gamePath, puzzleLink, isPuzzleHash } = await vite.ssrLoadModule("/src/core/puzzleLink.ts");
 const { localProblem } = await vite.ssrLoadModule("/src/core/localPuzzle.ts");
@@ -182,6 +184,76 @@ async function restore(raw) {
   storage.set(key, raw);
   await store.persist.rehydrate();
 }
+
+test("每日挑战按北京时间 04:00 切换，跨年和闰日不受浏览器时区影响", () => {
+  for (const [boundary, previous, current] of [
+    ["2026-12-17T04:00:00+08:00", "2026-12-16", "2026-12-17"],
+    ["2026-12-31T20:00:00Z", "2026-12-31", "2027-01-01"],
+    ["2024-02-29T15:00:00-05:00", "2024-02-29", "2024-03-01"],
+  ]) {
+    const time = Date.parse(boundary);
+    const before = challengeDay(time - 1);
+    assert.equal(challengeDate(before), previous);
+    assert.equal(nextChallengeAt(before), time);
+    assert.equal(challengeDate(challengeDay(time)), current);
+    assert.equal(challengeDay(time), challengeDay(time + 86_399_999));
+  }
+  for (const bad of ["D120260229", "D120261300", "D120260431", "D12026011", "D220261217"]) {
+    assert.equal(isPuzzleHash(bad), false);
+  }
+  assert(isPuzzleHash("D4ABC123"));
+});
+
+test("每日挑战全周使用经典标准六卡，跨日后存档、分享和搜索固定到原题", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw Error("offline"); });
+  const time = Date.parse("2026-12-17T03:59:59.999+08:00");
+  const clock = t.mock.method(Date, "now", () => time);
+  const day = challengeDay();
+  for (let i = 0; i < 7; i++) {
+    const id = dailyHash(day - i);
+    const p = await openProblem(id);
+    assert.equal(parseDailyHash(id), day - i);
+    assert.deepEqual([p.mode, p.difficulty, p.ind.length], [0, 1, 6]);
+    assert.deepEqual(snapshot(p), {
+      ...snapshot(localProblem(localHash({m:0,d:1,n:6},day-i))), hash:id,
+    });
+    checkSolution(p);
+  }
+  await assert.rejects(openProblem(dailyHash(day + 1)), /尚未开放/);
+  const p = await openProblem("#d1 20261216");
+  state().setProblem(p);
+  state().confirmCode();
+  state().selectVerifier(1);
+  state().testVerifier();
+  clock.mock.mockImplementation(() => time + 1);
+  assert.equal(dailyHash(challengeDay()), "D120261217");
+  await restore(storage.get(key));
+  assert.deepEqual(snapshot(state().problem), snapshot(p));
+  assert.equal(state().records.length, 1);
+  window.location = {origin:"https://example.org"};
+  const text = shareResult(p, summarizeResult(p, state().records));
+  assert.match(text, /每日挑战 · 2026-12-16/);
+  assert(text.endsWith("https://example.org/?h=D120261216"));
+  const link = new URL(text.split("\n").at(-1));
+  assert.deepEqual(snapshot(await openProblem(link.searchParams.get("h"))), snapshot(p));
+  assert.equal((await openProblem(dailyHash(challengeDay()))).hash,"D120261217");
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("每日完成状态按题目日期去重，隔天保留连续记录，错过一天后重新计算", () => {
+  storage.clear();
+  const day = challengeDay();
+  assert.deepEqual(dailyProgress(day), {solved:false,streak:0});
+  completeDaily(day - 1);
+  assert.deepEqual(dailyProgress(day), {solved:false,streak:1});
+  completeDaily(day);
+  completeDaily(day);
+  assert.deepEqual(dailyProgress(day), {solved:true,streak:2});
+  assert.deepEqual(dailyProgress(day + 2), {solved:false,streak:0});
+  completeDaily(day + 2);
+  assert.deepEqual(dailyProgress(day + 2), {solved:true,streak:1});
+  storage.clear();
+});
 
 test("L1 题号、链接、战绩和存档跨设备还原，不访问取题接口", async t => {
   const fetch = t.mock.method(globalThis,"fetch",() => {throw Error("offline");});

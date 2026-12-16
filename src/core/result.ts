@@ -1,5 +1,6 @@
 import type { Problem, TestRecord } from "./types";
 import { MODES, DIFFICULTIES } from "./constants";
+import { challengeDate, parseDailyHash } from "./daily";
 import { normalizeHash, puzzleLink } from "./puzzleLink";
 
 type Cell = boolean | null;
@@ -31,12 +32,14 @@ export function summarizeResult(problem: Problem, records: TestRecord[]) {
 
 export function shareResult(problem: Problem, result: ReturnType<typeof summarizeResult>) {
   const { hash, mode, difficulty, verifiers } = problem;
+  const day = parseDailyHash(hash);
   const { player, machine, rounds, won } = result;
   const grid = rounds.map(([, row]) =>
     row.map(cell => cell === null ? "⬜" : cell ? "🟩" : "🟥").join("")
   );
   return [
     `🤖 Turing Machine #${normalizeHash(hash)}`,
+    ...(day === null ? [] : [`📅 每日挑战 · ${challengeDate(day)}`]),
     won ? "🎉 我打败了图灵机！" : "😎 这次图灵机赢了！",
     "",
     `${MODES[mode]}模式 · ${DIFFICULTIES[difficulty]}难度 · ${verifiers.length} 个验证器`,
