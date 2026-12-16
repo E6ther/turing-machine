@@ -34,23 +34,35 @@ function generateUUID(): string {
 const API_URL = import.meta.env.PROD
   ? "https://turing-api.e6ther.workers.dev/api/api.php"
   : "/api/api.php";
+const TIMEOUT_MS = 5000;
+
+export class ConnectionError extends Error {}
 
 async function fetchApi(params: URLSearchParams, signal?: AbortSignal): Promise<ApiResponse> {
   // 线上由 Worker 生成 UUID，本地 Vite 代理直接转发请求。
   if (import.meta.env.DEV) params.set("uuid", generateUUID());
 
   const controller = new AbortController();
-  const timeoutMs = import.meta.env.PROD ? 15000 : 10000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(`${API_URL}?${params}`, {
       signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     });
-    const text = await res.text();
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 100)}`);
-    const data: ApiResponse = JSON.parse(text);
-    if (data.status !== "ok") throw new Error("API returned bad status");
+    if (!res.ok) throw new Error(`题库服务异常（HTTP ${res.status}）`);
+    const data: ApiResponse = await res.json();
+    if (data?.status !== "ok") {
+      throw new Error(params.has("h") ? "未找到该题，请核对题号" : "题库未返回可用题目");
+    }
     return data;
+  } catch (error) {
+    // 切换页面或取消加载时保持原来的取消行为。
+    if (signal?.aborted) throw error;
+    if (controller.signal.aborted) {
+      throw new ConnectionError(`请求超时（${TIMEOUT_MS / 1000} 秒）`, { cause: error });
+    }
+    if (error instanceof TypeError) throw new ConnectionError("无法连接到官方题库", { cause: error });
+    if (error instanceof SyntaxError) throw new Error("题库返回的数据格式异常", { cause: error });
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -66,6 +78,8 @@ export async function fetchRandomProblem(settings?: GameSettings): Promise<ApiRe
 export async function fetchProblemByHash(hash: string, signal?: AbortSignal): Promise<ApiResponse> {
   const h = normalizeHash(hash);
   const data = await fetchApi(new URLSearchParams({ h }), signal);
-  if (normalizeHash(data.hash) !== h) throw new Error("返回的题号与请求不一致");
+  if (typeof data.hash !== "string" || normalizeHash(data.hash) !== h) {
+    throw new Error("返回的题号与请求不一致");
+  }
   return data;
 }

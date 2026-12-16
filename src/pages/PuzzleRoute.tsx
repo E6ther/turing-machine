@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { openProblem } from "../core/puzzleSource";
 import { isCode } from "../core/machine";
-import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
+import { gamePath, isPuzzleHash, normalizeHash, parseLocalHash } from "../core/puzzleLink";
 import { useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
 import { Home } from "./Home";
@@ -36,6 +36,7 @@ export function PuzzleRoute() {
 type Step = "invalid" | "confirm" | "loading" | "error" | "play";
 
 function PuzzleEntry({ hash, activeHash }: { hash: string; activeHash?: string }) {
+  const [errorMessage, setErrorMessage] = useState("");
   const [step, setStep] = useState<Step>(() => {
     if (!isPuzzleHash(hash)) return "invalid";
     if (!activeHash) return "loading";
@@ -52,8 +53,10 @@ function PuzzleEntry({ hash, activeHash }: { hash: string; activeHash?: string }
         useGameStore.getState().setProblem(problem);
         setStep("play");
       })
-      .catch(() => {
-        if (!signal.aborted) setStep("error");
+      .catch(error => {
+        if (signal.aborted) return;
+        setErrorMessage(error instanceof Error ? error.message : "获取题目失败，请重试。");
+        setStep("error");
       });
     return () => controller.abort();
   }, [step, hash]);
@@ -64,7 +67,7 @@ function PuzzleEntry({ hash, activeHash }: { hash: string; activeHash?: string }
     invalid: ["题号格式不正确", "请检查分享链接中的题号。"],
     confirm: [`切换到 #${hash}？`, `你还没完成 #${activeHash?.trim()}。新题加载成功后，将替换当前进度。`],
     loading: ["正在获取题目…", `#${hash}`],
-    error: ["暂时无法打开这道题", `请检查题号 #${hash} 和网络连接。`],
+    error: ["暂时无法打开这道题", errorMessage],
   };
   const [title, message] = messages[step];
   return (
@@ -78,6 +81,7 @@ function PuzzleEntry({ hash, activeHash }: { hash: string; activeHash?: string }
               {step === "confirm" ? "切换题目" : "重新获取"}
             </button>
           )}
+          {step === "error" && !parseLocalHash(hash) && <Link to="/setup">去本地生成</Link>}
           <Link replace to={activeHash ? gamePath(activeHash) : "/"}>
             {activeHash ? "继续原来的游戏" : "返回首页"}
           </Link>

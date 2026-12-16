@@ -97,7 +97,7 @@ export function Setup() {
       setProblem(problem);
       navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
-      alert("获取题目失败: " + (e instanceof Error ? e.message : String(e)));
+      alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
     } finally {
       setLoading(null);
     }
@@ -112,7 +112,7 @@ export function Setup() {
       setProblem(problem);
       navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
-      alert("未找到该谜题: " + (e instanceof Error ? e.message : String(e)));
+      alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
     } finally {
       setLoading(null);
     }

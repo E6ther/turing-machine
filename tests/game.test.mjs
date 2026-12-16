@@ -222,6 +222,44 @@ test("官方题号和随机开局仍由接口提供题目与 PAR", async t => {
   assert.match(fetch.mock.calls[1].arguments[0],/m=0&d=1&n=4/);
 });
 
+const connectionHint = "无法连接到官方题库，请检查网络连接稍后重试。\n或在游戏设置中选择「本地生成」开始新题。";
+
+test("官方开局和按题号取题都在 5 秒超时，并提示使用本地模式", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const fetch = t.mock.method(globalThis, "fetch", (_, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  }));
+  const random = startProblem({ m: 1, d: 2, n: 5 }, false);
+  const search = openProblem("#b4b qdb");
+  const signals = fetch.mock.calls.map(call => call.arguments[1].signal);
+  t.mock.timers.tick(4999);
+  assert.deepEqual(signals.map(s => s.aborted), [false, false]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(signals.map(s => s.aborted), [true, true]);
+  await assert.rejects(random, { message: connectionHint });
+  await assert.rejects(search, { message: connectionHint });
+});
+
+test("取消分享页取题不报超时，接口失败不暴露响应正文", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", (_, { signal }) => new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  }));
+  const controller = new AbortController();
+  const pending = openProblem("B4BQDB", controller.signal);
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  fetch.mock.mockImplementation(async () => new Response("<html>gateway</html>", { status: 502 }));
+  await assert.rejects(openProblem("B4BQDB"), error => {
+    assert.match(error.message, /HTTP 502/);
+    assert.match(error.message, /请稍后重试。\n或在游戏设置中选择「本地生成」开始新题。/);
+    assert.doesNotMatch(error.message, /gateway|超时/);
+    return true;
+  });
+  fetch.mock.mockImplementation(async () => { throw new TypeError("Failed to fetch"); });
+  await assert.rejects(openProblem("B4BQDB"), { message: connectionHint });
+  await assert.rejects(openProblem("invalid"), { message: "题号格式不正确" });
+});
+
 test("恢复提案、提问、标记与极限模式的卡组，每轮最多问三次", async () => {
   state().setProblem(problem);
   state().setProposal([3, 2, 4]);
