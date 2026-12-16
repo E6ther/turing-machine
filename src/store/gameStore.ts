@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
 import type { Code, Problem, ActiveVerifier, TestRecord } from "../core/types";
 import { isCode, resolveProblem } from "../core/machine";
+import { normalizeHash } from "../core/puzzleLink";
+import { openProblem } from "../core/puzzleSource";
 
 type Mark = 0 | 1 | 2;
 
@@ -20,8 +22,10 @@ interface GameState {
   hash: string;
   par: number;
   markers: Record<string, Mark>;
+  paused: SavedGame[];
 
   setProblem: (p: Problem) => void;
+  resumeGame: (hash: string) => boolean;
   setProposal: (code: Code) => void;
   confirmCode: () => void;
   selectVerifier: (index: number) => void;
@@ -44,7 +48,7 @@ function buildDisplayOrder(ind: number[], mode: number, fake?: number[]): number
   return ind.map((id) => [id]);
 }
 
-interface PersistedState {
+interface SavedGame {
   lawIds: number[];
   records: TestRecord[];
   markers: Record<string, Mark>;
@@ -61,6 +65,45 @@ interface PersistedState {
   difficulty: number;
   ind?: number[];
   fake?: number[];
+}
+
+interface PersistedState extends SavedGame {
+  paused?: SavedGame[];
+}
+
+export const SAVE_LIMIT = 5;
+
+function snapshot(state: GameState): SavedGame {
+  return {
+    lawIds: state.verifiers.map(v => v.lawId),
+    records: state.records,
+    markers: state.markers,
+    phase: state.phase,
+    gamePhase: state.gamePhase,
+    confirmedCode: state.confirmedCode,
+    proposal: state.proposal,
+    selectedVerifierIndex: state.selectedVerifierIndex,
+    currentRound: state.currentRound,
+    mode: state.mode,
+    hash: state.hash,
+    par: state.par,
+    secretCode: state.problem?.secretCode,
+    difficulty: state.problem?.difficulty ?? 0,
+    ind: state.problem?.ind,
+    fake: state.problem?.fake,
+  };
+}
+
+// 当前局由原有的持久化逻辑实时保存，切换时才把它放入暂停列表。
+export function unfinishedGames(state: GameState) {
+  return state.phase === "playing" ? [snapshot(state), ...state.paused] : state.paused;
+}
+
+function otherGames(state: GameState, hash: string) {
+  const target = normalizeHash(hash);
+  return unfinishedGames(state)
+    .filter(game => normalizeHash(game.hash) !== target)
+    .slice(0, SAVE_LIMIT - 1);
 }
 
 let warnedAboutStorage = false;
@@ -87,7 +130,7 @@ const gameStorage: PersistStorage<PersistedState> = {
 };
 
 function restoreGame(saved: unknown, current: GameState): GameState {
-  const p = saved as PersistedState;
+  const p = saved as SavedGame;
   if (!p || !["playing", "solved", "failed"].includes(p.phase) || !isCode(p.secretCode)) return current;
 
   let problem: Problem;
@@ -141,6 +184,25 @@ function restoreGame(saved: unknown, current: GameState): GameState {
   };
 }
 
+function restoreGames(saved: unknown, current: GameState): GameState {
+  const active = restoreGame(saved, current);
+  const paused: SavedGame[] = [];
+  const others = (saved as PersistedState | null)?.paused;
+  const seen = new Set([normalizeHash(active.hash)]);
+  if (Array.isArray(others)) {
+    for (const item of others) {
+      const game = restoreGame(item, current);
+      if (game === current || game.phase !== "playing") continue;
+      const hash = normalizeHash(game.hash);
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      paused.push(snapshot(game));
+      if (paused.length === SAVE_LIMIT - Number(active.phase === "playing")) break;
+    }
+  }
+  return { ...active, paused };
+}
+
 export const useGameStore = create<GameState>()(
   persist(
     (set, get) => ({
@@ -158,8 +220,10 @@ export const useGameStore = create<GameState>()(
       hash: "",
       par: 0,
       markers: {},
+      paused: [],
 
-      setProblem: (p) => set({
+      setProblem: (p) => set(state => ({
+        paused: otherGames(state, p.hash),
         problem: p,
         verifiers: p.verifiers,
         displayOrder: buildDisplayOrder(p.ind, p.mode, p.fake),
@@ -174,7 +238,19 @@ export const useGameStore = create<GameState>()(
         hash: p.hash,
         par: p.par,
         markers: {},
-      }),
+      })),
+
+      resumeGame: (input) => {
+        const state = get();
+        const hash = normalizeHash(input);
+        if (state.phase === "playing" && normalizeHash(state.hash) === hash) return true;
+        const saved = state.paused.find(game => normalizeHash(game.hash) === hash);
+        if (!saved) return false;
+        const restored = restoreGame(saved, state);
+        if (restored === state) return false;
+        set({ ...restored, paused: otherGames(state, hash) });
+        return true;
+      },
 
       setProposal: (code) => {
         if (get().phase === "playing") set({ proposal: code });
@@ -263,6 +339,7 @@ export const useGameStore = create<GameState>()(
       },
 
       clearState: () => set({
+        paused: [],
         problem: null,
         verifiers: [],
         displayOrder: [],
@@ -283,24 +360,18 @@ export const useGameStore = create<GameState>()(
       name: "turing-machine-game",
       storage: gameStorage,
       partialize: (state) => ({
-        lawIds: state.verifiers.map((v) => v.lawId),
-        records: state.records,
-        markers: state.markers,
-        phase: state.phase,
-        gamePhase: state.gamePhase,
-        confirmedCode: state.confirmedCode,
-        proposal: state.proposal,
-        selectedVerifierIndex: state.selectedVerifierIndex,
-        currentRound: state.currentRound,
-        mode: state.mode,
-        hash: state.hash,
-        par: state.par,
-        secretCode: state.problem?.secretCode,
-        difficulty: state.problem?.difficulty ?? 0,
-        ind: state.problem?.ind,
-        fake: state.problem?.fake,
+        ...snapshot(state),
+        paused: state.paused,
       }),
-      merge: restoreGame,
+      merge: restoreGames,
     },
   ),
 );
+
+// 题号搜索、每日挑战和分享链接都优先恢复本机进度，包括离线的官方题目。
+export async function openGame(hash: string, signal?: AbortSignal) {
+  const store = useGameStore.getState();
+  if (signal?.aborted || store.resumeGame(hash)) return;
+  const problem = await openProblem(hash, signal);
+  if (!signal?.aborted) store.setProblem(problem);
+}

@@ -27,11 +27,9 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   const selected = useGameStore(s => s.selectedVerifierIndex);
   const currentRound = useGameStore(s => s.currentRound);
   const selectVerifier = useGameStore(s => s.selectVerifier);
-  const clearState = useGameStore(s => s.clearState);
   const submitFinalAnswer = useGameStore(s => s.submitFinalAnswer);
 
   const [notes, setNotes] = useState<"history" | "marks" | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const finalView = phase === "solved" ? "correct" : "answer-revealed";
   const [submitView, setSubmitView] = useState<SubmitView | null>(
     finishedAttempt ? finalView : null
@@ -62,7 +60,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   return (
     <div className="game">
       <header className="game-header">
-        <button className="home-key" onClick={playing ? () => setLeaving(true) : goHome}>
+        <button className="home-key" onClick={goHome}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
           首页
         </button>
@@ -120,22 +118,6 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         </div>
         <aside className="side-marks"><MarkersBox /></aside>
       </main>
-
-      {leaving && (
-        <GameDialog label="放弃本局" onDismiss={() => setLeaving(false)}>
-          <section className="answer-sheet paper">
-            <h2>放弃本局并返回首页？</h2>
-            <p>返回首页会清除本局的提问记录和数字标记。</p>
-            <div className="answer-actions">
-              <button className="key primary" onClick={() => setLeaving(false)}>继续游戏</button>
-              <button className="key" onClick={() => {
-                clearState();
-                goHome();
-              }}>放弃并返回</button>
-            </div>
-          </section>
-        </GameDialog>
-      )}
 
       {notes && (
         <GameDialog label={notes === "history" ? "历史记录" : "数字标记"} onDismiss={() => setNotes(null)}>

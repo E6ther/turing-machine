@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { openProblem, startProblem } from "../core/puzzleSource";
+import { startProblem } from "../core/puzzleSource";
 import { gamePath } from "../core/puzzleLink";
-import { useGameStore } from "../store/gameStore";
+import { openGame, useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
 import "./Setup.css";
 
@@ -81,7 +81,6 @@ function OptionGroup({ label, options, value, onChange, icon }: OptionGroupProps
 
 export function Setup() {
   const navigate = useNavigate();
-  const setProblem = useGameStore((s) => s.setProblem);
 
   const [source, setSource] = useState(0);
   const [mode, setMode] = useState(0);
@@ -89,32 +88,32 @@ export function Setup() {
   const [verifierCount, setVerifierCount] = useState(4);
   const [searchHash, setSearchHash] = useState("");
   const [loading, setLoading] = useState<"start" | "search" | null>(null);
+  const pending = useRef<AbortController | null>(null);
 
-  const handleStart = async () => {
-    setLoading("start");
-    try {
-      const problem = await startProblem({ m: mode, d: difficulty, n: verifierCount }, source === 0);
-      setProblem(problem);
-      navigate(gamePath(problem.hash), { replace: true });
-    } catch (e) {
-      alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
-    } finally {
-      setLoading(null);
-    }
-  };
+  // 返回首页续玩时，之前发出的取题请求不能再切换对局。
+  useEffect(() => () => pending.current?.abort(), []);
 
-  const handleSearchByHash = async () => {
-    const trimmed = searchHash.replace(/^#/, "").trim();
-    if (!trimmed) return;
-    setLoading("search");
+  const handleOpen = async (action: "start" | "search") => {
+    if (pending.current || (action === "search" && !searchHash.trim())) return;
+    setLoading(action);
+    pending.current = new AbortController();
+    const { signal } = pending.current;
     try {
-      const problem = await openProblem(trimmed);
-      setProblem(problem);
-      navigate(gamePath(problem.hash), { replace: true });
+      if (action === "search") {
+        await openGame(searchHash, signal);
+      } else {
+        const settings = { m: mode, d: difficulty, n: verifierCount };
+        const problem = await startProblem(settings, source === 0, signal);
+        if (signal.aborted) return;
+        const store = useGameStore.getState();
+        if (!store.resumeGame(problem.hash)) store.setProblem(problem);
+      }
+      if (!signal.aborted) navigate(gamePath(useGameStore.getState().hash), { replace: true });
     } catch (e) {
-      alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
+      if (!signal.aborted) alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
     } finally {
-      setLoading(null);
+      pending.current = null;
+      if (!signal.aborted) setLoading(null);
     }
   };
 
@@ -163,7 +162,7 @@ export function Setup() {
           <OptionGroup
             label="验证器数量" options={VERIFIER_OPTIONS} value={verifierCount} onChange={setVerifierCount}
           />
-          <button className="setup-key setup-start" onClick={handleStart} disabled={!!loading}>
+          <button className="setup-key setup-start" onClick={() => handleOpen("start")} disabled={!!loading}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 4.8a2 2 0 0 1 3-1.73l12.45 7.2a2 2 0 0 1 0 3.46L8 20.93a2 2 0 0 1-3-1.73z" />
             </svg>
@@ -173,7 +172,7 @@ export function Setup() {
 
         <form className="setup-search" onSubmit={event => {
           event.preventDefault();
-          if (!loading) handleSearchByHash();
+          handleOpen("search");
         }}>
           <label htmlFor="puzzle-id">按题号搜索</label>
           <div>

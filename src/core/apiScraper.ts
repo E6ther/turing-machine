@@ -68,11 +68,11 @@ async function fetchApi(params: URLSearchParams, signal?: AbortSignal): Promise<
   }
 }
 
-export async function fetchRandomProblem(settings?: GameSettings): Promise<ApiResponse> {
+export async function fetchRandomProblem(settings?: GameSettings, signal?: AbortSignal): Promise<ApiResponse> {
   const params = settings
     ? new URLSearchParams({ m: String(settings.m), d: String(settings.d), n: String(settings.n) })
     : new URLSearchParams({ s: "0" });
-  return fetchApi(params);
+  return fetchApi(params, signal);
 }
 
 export async function fetchProblemByHash(hash: string, signal?: AbortSignal): Promise<ApiResponse> {

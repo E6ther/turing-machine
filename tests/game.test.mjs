@@ -30,7 +30,7 @@ const { localProblem } = await vite.ssrLoadModule("/src/core/localPuzzle.ts");
 const { openProblem, startProblem } = await vite.ssrLoadModule("/src/core/puzzleSource.ts");
 const { localPar } = await vite.ssrLoadModule("/src/core/localRules.ts");
 const { resolveProblem } = await vite.ssrLoadModule("/src/core/machine.ts");
-const { useGameStore: store } = await vite.ssrLoadModule("/src/store/gameStore.ts");
+const { useGameStore: store, unfinishedGames, openGame } = await vite.ssrLoadModule("/src/store/gameStore.ts");
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
 const problem = resolveProblem({
   hash: "E63 2K5 C", m: 1, d: 1, n: 6, code: 352, par: 6,
@@ -353,6 +353,117 @@ test("恢复提案、提问、标记与极限模式的卡组，每轮最多问�
   state().selectVerifier(3);
   assert.equal(state().testVerifier(), null);
   assert.equal(state().records.length, 3);
+});
+
+const savedIds = () => unfinishedGames(state()).map(game => game.hash.replaceAll(" ", ""));
+
+test("官方、本地和每日挑战按最近游玩顺序保留，离线续局恢复完整进度", async t => {
+  state().clearState();
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw Error("offline"); });
+  const daily = dailyHash(challengeDay() - 1);
+  state().setProblem(problem);
+  state().setProposal([3,2,4]);
+  state().cycleMarker(1,4);
+  state().confirmCode();
+  state().selectVerifier(0);
+  state().testVerifier();
+  state().selectVerifier(2);
+  const original = snapshot(state().problem);
+  await openGame("L1I6000001");
+  state().nextRound();
+  state().setProposal([5,3,1]);
+  state().cycleMarker(0,5);
+  await openGame(daily);
+  await restore(storage.get(key));
+  assert.deepEqual(savedIds(), [daily,"L1I6000001","E632K5C"]);
+  await openGame(" #e63 2K5 C ");
+  assert.deepEqual(savedIds(), ["E632K5C",daily,"L1I6000001"]);
+  assert.deepEqual(snapshot(state().problem), original);
+  assert.deepEqual(state().confirmedCode, [3,2,4]);
+  assert.equal(state().gamePhase, "verifier-select");
+  assert.equal(state().selectedVerifierIndex, 2);
+  assert.deepEqual(state().displayOrder[0], [10,12]);
+  assert.equal(state().records.length, 1);
+  assert.deepEqual(state().markers, {"1-4":2});
+  await openGame("E632K5C");
+  assert.equal(state().records.length, 1);
+  await openGame("L1I6000001");
+  assert.equal(state().currentRound, 2);
+  assert.deepEqual(state().proposal, [5,3,1]);
+  assert.deepEqual(state().markers, {"0-5":2});
+  assert.equal(state().records.length, 0);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("最近 5 局刷新后保留，第 6 局成功加载后只淘汰最久未玩的进度", async t => {
+  state().clearState();
+  t.mock.method(globalThis, "fetch", () => { throw Error("offline"); });
+  const ids = ["L1A4000001","L1B5000002","L1C6000003","L1E5000004","L1I6000005"];
+  for (const id of ids) await openGame(id);
+  await restore(storage.get(key));
+  assert.deepEqual(savedIds(), [...ids].reverse());
+  await openGame(ids[0]);
+  await assert.rejects(openGame("A4FAIL"));
+  assert.deepEqual(savedIds(), [ids[0],ids[4],ids[3],ids[2],ids[1]]);
+  await openGame("L1B4000003");
+  await restore(storage.get(key));
+  assert.deepEqual(savedIds(), ["L1B4000003",ids[0],ids[4],ids[3],ids[2]]);
+  assert.equal(state().resumeGame(ids[1]), false);
+});
+
+test("答错仍可继续，答对和查看答案只移除当前局，复盘不会让它重新出现", async () => {
+  state().clearState();
+  for (const id of ["L1A4000001","L1B5000002","L1C6000003"]) await openGame(id);
+  const [a,b,c] = state().problem.secretCode;
+  assert.equal(state().submitFinalAnswer([a%5+1,b,c]), false);
+  assert.equal(savedIds().length, 3);
+  for (const phase of ["solved","failed"]) {
+    const before = savedIds();
+    store.setState({phase});
+    state().cycleMarker(0,2);
+    await restore(storage.get(key));
+    assert.deepEqual(savedIds(), before.slice(1));
+    assert.equal(state().resumeGame(before[0]), false);
+    await openGame(before[1]);
+    assert.deepEqual(savedIds(), before.slice(1));
+  }
+  store.setState({phase:"solved"});
+  assert.deepEqual(savedIds(), []);
+});
+
+test("取消取题后迟到的响应不会占用存档或覆盖刚恢复的对局", async t => {
+  state().clearState();
+  await openGame("L1A4000001");
+  await openGame("L1B5000002");
+  const { promise, resolve } = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", () => promise);
+  const controller = new AbortController();
+  const pending = openGame("B4BQDB",controller.signal);
+  controller.abort();
+  await openGame("L1A4000001");
+  resolve(Response.json({status:"ok",hash:"B4BQDB",m:0,d:1,n:4,par:5,ind:[18,21,2,11],law:[56,81,25,89],code:111}));
+  await pending;
+  assert.deepEqual(savedIds(), ["L1A4000001","L1B5000002"]);
+  state().clearState();
+});
+
+test("旧单局存档可继续，损坏、重复和已结束的暂停记录单独跳过", async () => {
+  state().clearState();
+  await openGame("L1A4000001");
+  const prior = JSON.parse(storage.get(key));
+  delete prior.state.paused;
+  await restore(JSON.stringify(prior));
+  assert.deepEqual(savedIds(), ["L1A4000001"]);
+  await openGame("L1B5000002");
+  const file = JSON.parse(storage.get(key));
+  const [good] = file.state.paused;
+  file.state.paused = [null, {...good,lawIds:[12345]}, {...good,phase:"failed"}, good, good];
+  file.state.ind = [];
+  await restore(JSON.stringify(file));
+  assert.deepEqual(savedIds(), ["L1A4000001"]);
+  assert.equal(state().resumeGame("L1A4000001"), true);
+  assert.deepEqual(savedIds(), ["L1A4000001"]);
+  state().clearState();
 });
 
 test("答错仍可推理，答对或揭晓后锁定对局，复盘标记可保存", async () => {

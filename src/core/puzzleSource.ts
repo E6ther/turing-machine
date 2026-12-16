@@ -19,10 +19,10 @@ async function loadOfficial(request: Promise<ApiResponse>, label: string, signal
   }
 }
 
-export async function startProblem(settings: GameSettings, local: boolean) {
+export async function startProblem(settings: GameSettings, local: boolean, signal?: AbortSignal) {
   if (local) return newLocalProblem(settings);
   const { m, d, n } = settings;
-  return loadOfficial(fetchRandomProblem(settings), `${MODES[m]} · ${DIFFICULTIES[d]} · ${n} 个验证器`);
+  return loadOfficial(fetchRandomProblem(settings, signal), `${MODES[m]} · ${DIFFICULTIES[d]} · ${n} 个验证器`, signal);
 }
 
 // 搜索和分享链接共用同一个入口。题号决定来源，不受新游戏设置影响。
