@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchRandomProblem, fetchProblemByHash, type GameSettings } from "../core/apiScraper";
-import { resolveProblem } from "../core/machine";
+import { openProblem, startProblem } from "../core/puzzleSource";
 import { gamePath } from "../core/puzzleLink";
 import { useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
 import "./Setup.css";
+
+const SOURCES = [
+  { value: 0, label: "本地生成" },
+  { value: 1, label: "官方题库" },
+];
 
 const MODES = [
   { value: 0, label: "经典", desc: "每个验证器对应一张标准卡。" },
@@ -79,6 +83,7 @@ export function Setup() {
   const navigate = useNavigate();
   const setProblem = useGameStore((s) => s.setProblem);
 
+  const [source, setSource] = useState(0);
   const [mode, setMode] = useState(0);
   const [difficulty, setDifficulty] = useState(1);
   const [verifierCount, setVerifierCount] = useState(4);
@@ -88,9 +93,7 @@ export function Setup() {
   const handleStart = async () => {
     setLoading("start");
     try {
-      const settings: GameSettings = { m: mode, d: difficulty, n: verifierCount };
-      const api = await fetchRandomProblem(settings);
-      const problem = resolveProblem(api);
+      const problem = await startProblem({ m: mode, d: difficulty, n: verifierCount }, source === 0);
       setProblem(problem);
       navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
@@ -105,8 +108,7 @@ export function Setup() {
     if (!trimmed) return;
     setLoading("search");
     try {
-      const api = await fetchProblemByHash(trimmed);
-      const problem = resolveProblem(api);
+      const problem = await openProblem(trimmed);
       setProblem(problem);
       navigate(gamePath(problem.hash), { replace: true });
     } catch (e) {
@@ -131,6 +133,18 @@ export function Setup() {
         </header>
 
         <div className="setup-controls">
+          <OptionGroup
+            label="题目来源" options={SOURCES} value={source} onChange={setSource}
+            icon={value => (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {value === 0 ? (
+                  <path d="M9 3h6m-3 0v4M5 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm3 5v2m8-2v2m-6 3h4" />
+                ) : (
+                  <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18" /></>
+                )}
+              </svg>
+            )}
+          />
           <OptionGroup
             label="游戏模式" options={MODES} value={mode} onChange={setMode}
             icon={m => <ModeIcon mode={m} />}
@@ -169,7 +183,7 @@ export function Setup() {
               spellCheck={false}
               value={searchHash}
               onChange={event => setSearchHash(event.target.value)}
-              placeholder="输入题号，如 #B4B QDB"
+              placeholder="输入本地或官方题号"
             />
             <button className="setup-key" disabled={!!loading || !searchHash.trim()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">

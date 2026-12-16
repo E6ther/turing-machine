@@ -27,7 +27,7 @@ export function Home() {
         </div>
       </main>
       <footer>
-        题目来自{" "}
+        支持本地生成，官方题目来自{" "}
         <a href="https://turingmachine.info/" target="_blank" rel="noopener noreferrer">
           Turing Machine 官网
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">

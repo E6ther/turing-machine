@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { fetchProblemByHash } from "../core/apiScraper";
-import { isCode, resolveProblem } from "../core/machine";
+import { openProblem } from "../core/puzzleSource";
+import { isCode } from "../core/machine";
 import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
 import { useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
@@ -46,8 +46,7 @@ function PuzzleEntry({ hash, activeHash }: { hash: string; activeHash?: string }
     if (step !== "loading") return;
     const controller = new AbortController();
     const { signal } = controller;
-    fetchProblemByHash(hash, signal)
-      .then(resolveProblem)
+    openProblem(hash, signal)
       .then(problem => {
         if (signal.aborted) return;
         useGameStore.getState().setProblem(problem);

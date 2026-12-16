@@ -22,13 +22,100 @@ globalThis.window = {
 const { getLawFn } = await vite.ssrLoadModule("/src/core/lawMap.ts");
 const { getCard } = await vite.ssrLoadModule("/src/core/criteriaCards.ts");
 const { ALL_CODES } = await vite.ssrLoadModule("/src/core/constants.ts");
-const { summarizeResult } = await vite.ssrLoadModule("/src/core/result.ts");
+const { summarizeResult, shareResult } = await vite.ssrLoadModule("/src/core/result.ts");
+const { localHash, gamePath, puzzleLink, isPuzzleHash } = await vite.ssrLoadModule("/src/core/puzzleLink.ts");
+const { localProblem } = await vite.ssrLoadModule("/src/core/localPuzzle.ts");
+const { openProblem, startProblem } = await vite.ssrLoadModule("/src/core/puzzleSource.ts");
+const { localPar } = await vite.ssrLoadModule("/src/core/localRules.ts");
 const { resolveProblem } = await vite.ssrLoadModule("/src/core/machine.ts");
 const { useGameStore: store } = await vite.ssrLoadModule("/src/store/gameStore.ts");
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
 const problem = resolveProblem({
   hash: "E63 2K5 C", m: 1, d: 1, n: 6, code: 352, par: 6,
   fake: [12, 24, 7, 8, 5, 16], ind: [10, 21, 2, 14, 18, 22], law: [49, 81, 3, 118, 55, 135],
+});
+
+function snapshot(p) {
+  return { ...p, verifiers: p.verifiers.map(v => v.lawId) };
+}
+
+function checkSolution(p) {
+  const matches = skip => ALL_CODES.filter(code =>
+    p.verifiers.every((v,i) => i === skip || v.fn(code)));
+  assert.deepEqual(matches(-1), [p.secretCode], p.hash);
+  for (const [i,id] of p.ind.entries()) {
+    assert(getCard(id).candidates.some(c => c.lawId === p.verifiers[i].lawId));
+    assert(matches(i).length >= 2, p.hash + " redundant " + id);
+  }
+}
+
+test("本地 27 种配置均为唯一解且无冗余，切换模式保留真实题目", () => {
+  const ends = [4,7,10,13,15,17,18,19,21,22,23,24,25,27,30,32,33,35,36,38,41,42,44,47,48];
+  for (const d of [0,1,2]) for (const n of [4,5,6]) for (let seed=0;seed<40;seed++) {
+    const play = m => localProblem(localHash({m,d,n},seed));
+    const p = play(0);
+    const ids = p.ind;
+    assert.equal(ids.length,n);
+    assert.equal(new Set(ids).size,n);
+    assert.equal(p.difficulty,d);
+    assert.equal(p.mode,0);
+    const families = new Set(ids.map(id => ends.findIndex(end => id <= end)));
+    if (d === 0 && n === 6) {
+      assert(families.size >= 5);
+      assert(!(ids.includes(1) && ids.includes(2)));
+      assert(!(ids.includes(3) && ids.includes(4)));
+    } else assert.equal(families.size,n);
+    if (d === 0) assert(Math.max(...ids) <= 17);
+    if (d === 1) assert(Math.max(...ids) >= 18 && Math.max(...ids) <= 22);
+    if (d === 2) assert(Math.max(...ids) >= 26 && ids.filter(id => id <= 22).length <= 2);
+    assert.equal(p.par,localPar(ids));
+    checkSolution(p);
+    for (const m of [1,2]) {
+      const q = play(m);
+      assert.deepEqual(snapshot(q),{...snapshot(p),mode:m,hash:localHash({m,d,n},seed),fake:q.fake});
+      if (m === 1) {
+        assert.equal(q.fake.length,n);
+        assert(q.fake.every(id => id >= 1 && id <= 25));
+        assert.equal(new Set([...ids,...q.fake]).size,n*2);
+      } else assert.equal(q.fake,undefined);
+    }
+  }
+});
+
+test("简单六卡可生成 884 道题，438 种卡组，所有解均通过反向校验", () => {
+  const puzzles = new Map();
+  for (let i=0;i<11000;i++) {
+    const p = localProblem(localHash({m:0,d:0,n:6},i));
+    const key = p.ind.map((id,j) => id + "/" + p.verifiers[j].lawId).sort().join();
+    puzzles.set(key,p);
+  }
+  assert.equal(puzzles.size,884);
+  assert.equal(new Set([...puzzles.values()].map(p => [...p.ind].sort().join())).size,438);
+  for (const p of puzzles.values()) checkSolution(p);
+});
+
+test("平方根 PAR 只计算真实卡，互补项保留，整组向上取整", () => {
+  for (const [ids,par] of [
+    [[2,10,17,19,21,22],7], [[4,24,30,40,46],9], [[2,27,42,46],8],
+    [[4,27,42,46],7], [[4,32,35,36,42],8], [[2,14,25,41,46],10],
+  ]) assert.equal(localPar(ids),par);
+});
+
+test("简单六卡随机开局避开颜色互换的近期卡组，指定题号不重抽", async t => {
+  const recent = "turing-machine-recent-easy-six";
+  storage.delete(recent);
+  // 种子 0 和 174 对应颜色互换的卡组，种子 1 使用另一组卡片。
+  const seeds = [0,174,1];
+  t.mock.method(Math,"random",() => (seeds.shift() + 0.5) / 36 ** 6);
+  const settings = {m:0,d:0,n:6};
+  const first = await startProblem(settings,true);
+  assert.equal(first.hash,"L1A6000000");
+  assert.deepEqual(first.ind,[10,9,15,16,6,2]);
+  assert.equal((await startProblem(settings,true)).hash,"L1A6000001");
+  const history = storage.get(recent);
+  assert.deepEqual((await openProblem(localHash(settings,174))).ind,[7,10,9,3,16,15]);
+  assert.equal(storage.get(recent),history);
+  storage.delete(recent);
 });
 
 test("查看答案后才展示真实规则，字母顺序不受干扰卡或排序影响", () => {
@@ -95,6 +182,45 @@ async function restore(raw) {
   storage.set(key, raw);
   await store.persist.rehydrate();
 }
+
+test("L1 题号、链接、战绩和存档跨设备还原，不访问取题接口", async t => {
+  const fetch = t.mock.method(globalThis,"fetch",() => {throw Error("offline");});
+  window.location = {origin:"https://example.org"};
+  const p = await openProblem(" #l1f6 abc123 ");
+  assert.deepEqual(snapshot(p),{
+    hash:"L1F6ABC123",mode:1,difficulty:2,ind:[42,21,26,6,36,33],
+    verifiers:[115,81,25,38,57,37],secretCode:[1,3,5],par:9,fake:[11,2,24,22,19,15],
+  });
+  const link = puzzleLink(p.hash);
+  assert.equal(link,"https://example.org/?h=L1F6ABC123");
+  assert.equal(gamePath(p.hash),"/game?h=L1F6ABC123");
+  assert(shareResult(p,summarizeResult(p,[])).endsWith(link));
+  state().setProblem(p);
+  state().confirmCode();
+  state().selectVerifier(0);
+  state().testVerifier();
+  await restore(storage.get(key));
+  assert.deepEqual(snapshot(state().problem),snapshot(p));
+  assert.equal(state().records.length,1);
+  const fresh = await startProblem({m:2,d:0,n:6},true);
+  assert.deepEqual(snapshot(await openProblem(fresh.hash)),snapshot(fresh));
+  storage.clear();
+  assert.deepEqual(snapshot(await openProblem(new URL(link).searchParams.get("h"))),snapshot(p));
+  for (const bad of ["L2F6ABC123","L1A3000000","L1A4000","L1F6ABC12!","L1A40000000"]) {
+    assert(!isPuzzleHash(bad));
+    await assert.rejects(openProblem(bad));
+  }
+  assert.equal(fetch.mock.callCount(),0);
+});
+
+test("官方题号和随机开局仍由接口提供题目与 PAR", async t => {
+  const api = {status:"ok",hash:"B4B QDB",m:0,d:1,n:4,par:9,ind:[18,21,2,11],law:[56,81,25,89],code:111};
+  const fetch = t.mock.method(globalThis,"fetch",async () => Response.json(api));
+  assert.equal((await openProblem("#b4b qdb")).par,9);
+  assert.equal((await startProblem({m:0,d:1,n:4},false)).hash,api.hash);
+  assert.match(fetch.mock.calls[0].arguments[0],/\?h=B4BQDB/);
+  assert.match(fetch.mock.calls[1].arguments[0],/m=0&d=1&n=4/);
+});
 
 test("恢复提案、提问、标记与极限模式的卡组，每轮最多问三次", async () => {
   state().setProblem(problem);
