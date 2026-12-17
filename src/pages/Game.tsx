@@ -118,9 +118,9 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
       )}
 
       {playing && submitView === "input" && (
-        <GameDialog label="提交最终答案" onDismiss={() => setSubmitView(null)}>
+        <GameDialog label="提交答案" onDismiss={() => setSubmitView(null)}>
           <section className="answer-sheet paper">
-            <h2>提交最终答案</h2>
+            <h2>提交答案</h2>
             <div className="answer-share"><ShareButton hash={hash} showNumber /><ShareButton hash={hash} /></div>
             <CodeInput value={submitCode} onChange={setSubmitCode} />
             <div className="answer-actions">
@@ -139,7 +139,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
       {submitView && submitView !== "input" && (
         <GameDialog
           key={submitView}
-          label={submitView === "incorrect" ? "密码错误" : "本局结算"}
+          label={submitView === "incorrect" ? "回答有误" : "本局结算"}
           onDismiss={() => setSubmitView(null)}
         >
           <ResultPanel

@@ -42,7 +42,7 @@ turing-machine/
 │   ├── pages/
 │   │   ├── Home.tsx            # 首页
 │   │   ├── Setup.tsx           # 游戏设置页（m/d/n 参数）
-│   │   ├── Rules.tsx           # 规则说明与引导试玩，不写入对局存档
+│   │   ├── Rules.tsx           # 游玩说明与引导试玩，不写入对局存档
 │   │   └── Game.tsx            # 游戏主页面（居中布局 + 左右侧栏）
 │   ├── hooks/
 │   │   └── useLayout.ts        # 设备类型/方向检测

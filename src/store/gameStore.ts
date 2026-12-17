@@ -1,9 +1,9 @@
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";
-import type { Code, Problem, ActiveVerifier, TestRecord } from "../core/types";
+import type { Code, Problem, ActiveVerifier, TestRecord, GameSettings } from "../core/types";
 import { isCode, resolveProblem } from "../core/machine";
 import { normalizeHash } from "../core/puzzleLink";
-import { localProblem } from "../core/localPuzzle";
+import { localProblem, newLocalProblem } from "../core/localPuzzle";
 import { nextMarkers, type Markers } from "../core/markers";
 
 interface GameState {
@@ -354,17 +354,25 @@ export const useGameStore = create<GameState>()(
   ),
 );
 
-// 先校验并生成新题，确认切换后才替换存档。续局不需要重新生成。
-export function prepareGame(input: string) {
-  const hash = normalizeHash(input);
+// 指定题号先校验，随机开局则等确认后再抽题，取消时不改动近期题目记录。
+export function prepareGame(input: string | GameSettings) {
   const games = unfinishedGames(useGameStore.getState());
+  const hash = typeof input === "string" ? normalizeHash(input) : null;
   const saved = games.some(game => game.hash === hash);
-  const problem = saved ? null : localProblem(input);
-  return {
-    needsConfirmation: !saved && games.length === SAVE_LIMIT,
-    open() {
-      const store = useGameStore.getState();
-      if (!store.resumeGame(hash)) store.setProblem(problem ?? localProblem(input));
-    },
-  };
+  const problem = typeof input === "string" && !saved ? localProblem(input) : null;
+
+  function open() {
+    const store = useGameStore.getState();
+    if (typeof input === "string") {
+      if (!store.resumeGame(input)) store.setProblem(problem ?? localProblem(input));
+    } else {
+      const next = newLocalProblem(input);
+      if (!store.resumeGame(next.hash)) store.setProblem(next);
+    }
+  }
+
+  const oldest = !saved && games.length === SAVE_LIMIT ? games.at(-1) : undefined;
+  return oldest
+    ? { needsConfirmation: true as const, replacedHash: oldest.hash, confirm: open }
+    : { needsConfirmation: false as const, open };
 }

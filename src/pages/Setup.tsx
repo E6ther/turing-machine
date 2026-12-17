@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { newLocalProblem } from "../core/localPuzzle";
 import { gamePath } from "../core/puzzleLink";
 import type { GameSettings } from "../core/types";
 import { prepareGame, useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
+import { SaveLimitDialog } from "../components/SaveLimitDialog";
 import "./Setup.css";
 
 const MODES = [
   { value: 0, label: "经典", desc: "每个验证器对应一张标准卡。" },
-  { value: 1, label: "极限", desc: "每组两张卡，只有一张生效。" },
-  { value: 2, label: "噩梦", desc: "找出每张卡对应的验证器。" },
+  { value: 1, label: "极限", desc: "每个验证器对应两张标准卡，只有一张生效。" },
+  { value: 2, label: "噩梦", desc: "你需要推断每张标准卡对应哪个验证器。" },
 ];
 
 const DIFFICULTIES = [
@@ -101,22 +101,29 @@ function OptionGroup({ label, options, value, onChange, icon }: OptionGroupProps
   );
 }
 
+type OpenAction = "start" | "search";
+
 export function Setup() {
   const navigate = useNavigate();
 
   const [settings, setSettings] = useState(readSettings);
   const [searchHash, setSearchHash] = useState("");
+  const [pending, setPending] = useState<{ action: OpenAction; replacedHash: string; confirm: () => void } | null>(null);
 
-  const handleOpen = (action: "start" | "search") => {
+  const handleOpen = (action: OpenAction, confirm?: () => void) => {
     try {
-      if (action === "search") {
-        prepareGame(searchHash).open();
+      if (confirm) {
+        setPending(null);
+        confirm();
       } else {
-        const problem = newLocalProblem(settings);
-        const store = useGameStore.getState();
-        if (!store.resumeGame(problem.hash)) store.setProblem(problem);
-        rememberSettings(settings);
+        const entry = prepareGame(action === "search" ? searchHash : settings);
+        if (entry.needsConfirmation) {
+          setPending({ action, ...entry });
+          return;
+        }
+        entry.open();
       }
+      if (action === "start") rememberSettings(settings);
       navigate(gamePath(useGameStore.getState().hash), { replace: true });
     } catch (e) {
       alert(e instanceof Error ? e.message : "无法打开题目。");
@@ -187,6 +194,8 @@ export function Setup() {
           </div>
         </form>
       </div>
+      {pending && <SaveLimitDialog replacedHash={pending.replacedHash}
+        onCancel={() => setPending(null)} onConfirm={() => handleOpen(pending.action, pending.confirm)} />}
     </main>
   );
 }

@@ -127,7 +127,7 @@ function Scorecard({ result, count }: { result: ReturnType<typeof summarizeResul
             </tbody>
           </table>
         </div>
-      ) : <p>一次也没提问，就猜中了密码！</p>}
+      ) : <p>仅凭卡片上的线索，你就推理出了正确密码！</p>}
     </>
   );
 }
@@ -151,7 +151,7 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
   const titles = {
     win: "你打败了图灵机！",
     outpaced: "这次图灵机赢了！",
-    retry: "密码不对，再试试？",
+    retry: "回答有误，再推理一下吧",
     reveal: "答案揭晓",
   };
 

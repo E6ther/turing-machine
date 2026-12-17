@@ -55,7 +55,7 @@ export function GameConsole({ results, questionCount, onSubmitAnswer, proposal, 
       {confirmed ? (
         <div className="test-panel">
           <div className="test-status">
-            <div className="confirmed-code" aria-label="本轮密码">
+            <div className="confirmed-code" aria-label="本轮测试密码">
               {confirmed.map((d,i) => <span key={i}><ColorShape index={i} size={15} />{d}</span>)}
             </div>
             <strong>{status}</strong>

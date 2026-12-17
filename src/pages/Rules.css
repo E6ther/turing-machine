@@ -85,7 +85,6 @@
   padding-block: 8px;
   align-content: center;
 }
-.lesson .clear-marks:disabled { background: transparent; box-shadow: none; }
 .lesson .lesson-legend { display: flex; gap: 24px; }
 .lesson .history tr[aria-hidden=true] { display: none; }
 .lesson .mark-grid button { height: clamp(34px, 6dvh, 42px); }
@@ -105,8 +104,8 @@
 .lesson-action { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .lesson-guide { padding: 6px 4px; }
 .lesson-guide h3 { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 1rem; }
-.lesson-guide p { font-size: .92rem; margin-top: 4px; text-wrap: balance; }
-.lesson-guide strong { border-radius: 6px; padding: 2px 8px; }
+.lesson-guide p { font-size: .92rem; margin-top: 4px; }
+.lesson-guide strong[data-pass] { border-radius: 6px; padding: 2px 8px; }
 .lesson-guide [data-pass=true] { background: #d1f1df; }
 .lesson-guide [data-pass=false] { background: #ffe0d8; }
 .lesson .console-panel { gap: 15px; padding: 14px 12px 17px; border-radius: 14px; }

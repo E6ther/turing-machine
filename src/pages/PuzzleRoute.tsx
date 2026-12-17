@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { isCode } from "../core/machine";
 import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
-import { PuzzleNumber } from "../components/PuzzleNumber";
-import { prepareGame, SAVE_LIMIT, useGameStore } from "../store/gameStore";
+import { SaveLimitDialog } from "../components/SaveLimitDialog";
+import { prepareGame, useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
 import { Home } from "./Home";
 
@@ -34,6 +34,7 @@ export function PuzzleRoute() {
 }
 
 function PuzzleEntry({ hash }: { hash: string }) {
+  const navigate = useNavigate();
   const playing = useGameStore(s => s.phase === "playing" && s.hash === hash);
   const [entry] = useState(() => {
     try {
@@ -48,15 +49,21 @@ function PuzzleEntry({ hash }: { hash: string }) {
   }, [entry]);
 
   if (playing) return <Game />;
-  if (!("error" in entry) && !entry.needsConfirmation) return null;
-  const failed = "error" in entry;
+  if (!("error" in entry)) {
+    if (!entry.needsConfirmation) return null;
+    return (
+      <main className="home">
+        <SaveLimitDialog replacedHash={entry.replacedHash} onConfirm={entry.confirm}
+          onCancel={() => navigate("/", { replace: true })} />
+      </main>
+    );
+  }
   return (
     <main className="home">
       <section className="puzzle-entry" aria-live="polite">
-        <h2>{failed ? "无法打开题目" : <>开始 <PuzzleNumber hash={hash} />？</>}</h2>
-        <p>{failed ? entry.error : `已有 ${SAVE_LIMIT} 局未完成。新题开始后，将移除最久未玩的进度。`}</p>
+        <h2>无法打开题目</h2>
+        <p>{entry.error}</p>
         <div className="home-actions">
-          {!failed && <button onClick={entry.open}>切换题目</button>}
           <Link replace to="/">返回首页</Link>
         </div>
       </section>

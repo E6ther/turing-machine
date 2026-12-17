@@ -18,7 +18,7 @@ export function Rules() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
             首页
           </Link>
-          <h1>规则说明</h1>
+          <h1>游玩说明</h1>
           <div className="setup-shapes" aria-hidden="true">
             {SHAPE_NAMES.map((name, i) => <ColorShape key={name} index={i} size={12} />)}
           </div>
@@ -28,21 +28,23 @@ export function Rules() {
             <h2>找出唯一的三位密码</h2>
             <p>按<span className="whitespace-nowrap">{SHAPE_NAMES.map((name, i) => (
               <span key={name} className="rule-symbol" role="img" aria-label={name}><ColorShape index={i} size={14} /></span>
-            ))}</span>的顺序各选一个 1 到 5 的数字，数字可以重复。</p>
-            <p>每个验证器都会从标准卡上选定一个条件，整局不变。每道题都<strong>只有一个密码</strong>能通过所有验证器。</p>
+            ))}</span>的顺序填写密码。每位可选 1 到 5，数字可以重复。</p>
+            <p>每个字母代表一个验证器。标准卡列出了它可能检查的条件，其中只有一个生效，整局不变。</p>
+            <p>你的目标是通过提问和推理，找出<strong>唯一能通过所有验证器的密码</strong>。</p>
             <p><strong>每个验证器都不可少。</strong>去掉任意一个，就会有至少两个密码符合剩下的条件。</p>
           </section>
           <section>
             <h2>每轮用一组数字，最多问三次</h2>
-            <p>点「验证密码」锁定本轮数字，选字母后点「测试」。每个字母每轮只能问一次，问过一次就能换到下一轮。</p>
-            <p><strong className="pass">绿色</strong>表示符合这个验证器的条件，<strong className="fail">红色</strong>表示不符合。两种结果都能帮你排除选项。</p>
+            <p>选一组数字作为测试密码，点「验证密码」锁定它。再选一个字母，点「测试」向对应的验证器提问。</p>
+            <p><strong className="pass">绿色</strong>表示测试密码符合这个验证器的条件，<strong className="fail">红色</strong>表示不符合。两种结果都能帮你排除选项。</p>
+            <p>正式游戏中，每个验证器每轮只能问一次。问过一次就能点「下一轮」更换测试密码。</p>
           </section>
           <GuidedGame />
           <section className="rules-tips">
             <h2>开始游戏前</h2>
             <details>
               <summary>怎样读历史记录？</summary>
-              <p>每一行代表一轮。三个图形下面是这一轮测试的数字，字母下面的绿色 ✓ 表示通过，红色 ✕ 表示未通过，空白表示没问。例如同一行 A 是 ✕、B 是 ✓，说明这组数字不符合 A 的条件，但符合 B 的条件。</p>
+              <p>每行代表一轮。图形下方是测试密码，字母下方是验证器的回答。绿色 ✓ 表示通过，红色 ✕ 表示未通过，空白表示没问。</p>
             </details>
             <details>
               <summary>怎样用数字标记排除和确认？</summary>
@@ -50,7 +52,7 @@ export function Rules() {
             </details>
             <details>
               <summary>什么时候可以提交答案？</summary>
-              <p>正式游戏中，只要推理出了密码，就能点「提交答案」，不用问满三次，也不用逐个测试所有验证器。答错可以继续推理，答对或选择「查看答案」后游戏结束。隐藏结算框可以复盘。</p>
+              <p>正式游戏中，推理出密码就能点「提交答案」，不用问满三次，也不用逐个测试所有验证器。答错可以继续推理，答对或选择「查看答案」后游戏结束。关闭结算框可以复盘。</p>
             </details>
             <details>
               <summary>怎样才算打败图灵机？</summary>
@@ -58,7 +60,12 @@ export function Rules() {
             </details>
             <details>
               <summary>经典、极限和噩梦有什么区别？</summary>
-              <p>经典模式下，一个字母对应一张标准卡。极限模式给每个字母两张卡，只有一张生效。噩梦模式把卡片按编号排列，你还要推断每个字母对应哪张卡。</p>
+              <p>经典模式下，每个验证器对应一张标准卡。极限模式下，每个验证器对应两张标准卡，只有一张生效。噩梦模式下，标准卡按编号排列，你还要推断每张标准卡对应哪个验证器。</p>
+            </details>
+            <details>
+              <summary>怎样利用唯一解和无冗余来推理？</summary>
+              <p>假如一个验证器要求某一位是 3，另一个要求同一位是奇数。3 一定是奇数，去掉第二个条件也不会改变结果。所以这两个条件不可能同时生效。</p>
+              <p>如果一个条件就能确定整个密码，其他验证器都会变得多余。比如「三个数字都是 3」只对应一种密码，可以直接排除这个选项。</p>
             </details>
           </section>
           <footer>

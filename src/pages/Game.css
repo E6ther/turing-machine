@@ -271,13 +271,6 @@ html:has(.game) { overflow-y: auto; }
 /* Notepads */
 .paper { padding: 16px 14px; }
 .paper h2 { font-size: 1.06rem; font-weight: 800; margin-bottom: 14px; }
-.paper h2::after {
-  content: "";
-  margin-left: auto;
-  width: 36px;
-  height: 8px;
-  background: radial-gradient(circle, #91b5a7 2.5px, transparent 3px) left / 12px 8px;
-}
 .history-scroll { max-height: 53dvh; overflow-y: auto; scrollbar-width: thin; }
 .history table {
   table-layout: fixed;
@@ -382,7 +375,6 @@ html:has(.game) { overflow-y: auto; }
   text-align: center;
 }
 .answer-sheet h2 { justify-content: center; margin: 0; font-size: 1.25rem; }
-.answer-sheet h2::after { display: none; }
 .answer-actions, .answer-share { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .answer-actions button { flex: 1; }
 .answer-share { font-weight: bold; }

@@ -93,7 +93,7 @@ export function localProblem(input: string): Problem {
   const settings = parseLocalHash(hash);
   if (!settings) throw new Error("题号格式不正确，请输入本地题号或每日挑战题号。");
   const day = parseDailyHash(hash);
-  if (day !== null && day > challengeDay()) throw new Error("这期每日挑战尚未开放，北京时间当天凌晨 4 点更新。");
+  if (day !== null && day > challengeDay()) throw new Error("该日期的每日挑战尚未开放，请于当天北京时间凌晨 4 点后再试。");
   const { m, d, n, seed } = settings;
   const draw = generator(seed);
   let solution: Solution;

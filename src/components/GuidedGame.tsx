@@ -28,8 +28,8 @@ const targets: Code[] = [[5, 3, 5], [2, 5, 4]];
 const questions = [
   {
     topic: <>判断{circle}是奇数还是偶数</>,
-    prompt: <>当前选中的{circle}是奇数 5，点击「测试 A」，看看验证器的反馈。</>,
-    explanation: <>{circle}5 没通过 A，所以可以排除奇数。</>,
+    prompt: <>当前选中的{circle}是奇数 5。</>,
+    explanation: <>{circle}选的是奇数 5，却没通过 A。<br />可见 A 要求偶数，{circle}只剩 2 和 4。</>,
     tool: "marks",
     tip: "试试「数字标记」，记下这条线索。",
     next: <>点击 B，比较{triangle}和{circle}的大小。</>,
@@ -37,17 +37,17 @@ const questions = [
   },
   {
     topic: <>比较{triangle}和{circle}的大小</>,
-    prompt: <>当前选中的{triangle}和{circle}都是 5，点击「测试 B」，看看验证器的反馈。</>,
-    explanation: <>{triangle}和{circle}必须相等，但不一定是 5。</>,
+    prompt: <>当前选中的{triangle}和{circle}都是 5。</>,
+    explanation: <>{triangle}和{circle}都是 5，通过了 B。<br />可见两位必须相等，但不一定是 5。</>,
     tool: "history",
-    tip: "打开「历史记录」，对比 A 和 B 的回答。",
+    tip: "打开「历史记录」，对比 A 和 B。",
     next: "点击 C，看看密码里有几个 3。",
     clue: <>{triangle}和{circle}相等</>,
   },
   {
     topic: "数一数密码里有几个 3",
-    prompt: <>当前选中的三个数字中，只有{square}是 3，点击「测试 C」，看看验证器的反馈。</>,
-    explanation: <>{triangle}和{circle}都是偶数，<span className="whitespace-nowrap">唯一的 3 就在{square}上。</span></>,
+    prompt: <>这组数字中，只有{square}是 3。</>,
+    explanation: <>通过了 C，说明恰好有一个 3。<br />{triangle}和{circle}都是偶数，3 只能在{square}上。</>,
     tool: "marks",
     tip: "打开「数字标记」，把 3 标绿确认。",
     next: "点击「下一轮」，换组数字测试 D。",
@@ -55,10 +55,10 @@ const questions = [
   },
   {
     topic: <>比较{triangle}和 3 的大小</>,
-    prompt: <>当前选中的{triangle}是 2，比 3 小，点击「测试 D」，看看验证器的反馈。</>,
-    explanation: <>{triangle}小于 3。四条线索都找到了。</>,
+    prompt: <>当前选中的{triangle}是 2，比 3 小。</>,
+    explanation: <>{triangle}选的是 2，通过了 D。<br />可见{triangle}必须小于 3。</>,
     tool: "history",
-    tip: "打开「历史记录」，对照两轮的测试结果。",
+    tip: "看「历史记录」，对比两轮结果。",
     next: "点击「提交答案」，试着破解密码。",
     clue: <>{triangle}小于 3</>,
   },
@@ -69,35 +69,35 @@ function remainingOdds(markers: Markers) {
 }
 
 function MarkHint({ count, markers }: { count: number; markers: Markers }) {
-  if (count === 0) return <>先向验证器提问，再把推理结果记在这里。</>;
+  if (count === 0) return <>先向验证器提问，<br />再把推理结果记在这里。</>;
   if (count >= 3) {
     const mark = markers["1-3"];
     if (mark === 1) return <>记好了！绿色表示已确定，{square}是 3。</>;
-    if (mark === 2) return <>现在 3 被划掉了。再点一次，把它标绿确定。</>;
-    return <>已知{square}是 3。试着在{square}这一列点两次 3，标绿确认。</>;
+    if (mark === 2) return <>现在 3 被划掉了。<br />再点一次，把它标绿确认。</>;
+    return <>已知{square}是 3。<br />在{square}这一列点两次 3，标绿确认。</>;
   }
   const remaining = remainingOdds(markers);
-  if (!remaining.length) return <>记好了！{circle}只剩 2 和 4。{count === 1 && "关闭标记板，选择 B 继续验证。"}</>;
-  return <>A 告诉我们{circle}是偶数。请在{circle}列依次点一下 {remaining.join("、")}，划掉奇数。</>;
+  if (!remaining.length) return <>记好了！{circle}只剩 2 和 4。{count === 1 && <><br />关闭标记板，选择 B 继续验证。</>}</>;
+  return <>A 告诉我们{circle}是偶数。<br />在{circle}这一列划掉 {remaining.join("、")}。</>;
 }
 
 function HistoryHint({ count }: { count: number }) {
-  if (!count) return <>还没有提问。第一次测试后，这里会自动记下本轮数字和结果。</>;
-  if (count === 1) return <>第一轮的 A 列是红叉，说明这组数字没通过 A。其余三格还没问。</>;
-  if (count === 2) return <>同一组数字没有通过 A，却通过了 B。每个验证器只检查自己的条件。</>;
-  if (count === 3) return <>第一轮已经问了 A、B、C 三次。D 还是空白，下一轮再问它。</>;
-  return <>第一轮问了 A、B、C，第二轮只问了 D。两轮合计 4 次提问。</>;
+  if (!count) return <>还没有提问。<br />测试后，这里会自动记下结果。</>;
+  if (count === 1) return <>A 列的红叉表示没通过 A。<br />其余三格空着，表示还没问。</>;
+  if (count === 2) return <>同一组数字没通过 A，却通过了 B。<br />每个验证器只检查自己的条件。</>;
+  if (count === 3) return <>第一轮问了 A、B、C 各一次。<br />D 还是空白，下一轮再问它。</>;
+  return <>第一轮问了 A、B、C。<br />第二轮只问了 D，两轮共问 4 次。</>;
 }
 
 function ReadCards({ onStart }: { onStart: () => void }) {
   return (
     <div className="lesson-intro">
-      <h3>先看四张验证卡</h3>
-      <p>点卡面可以放大。每张卡列出几种条件，只有一个会生效。</p>
+      <h3>先看四张标准卡</h3>
+      <p>点击卡面可以放大查看。<br />用两轮提问，找出四个隐藏条件。</p>
       <ol className="lesson-clues">
         {questions.map(({ topic }, i) => <li key={LETTERS[i]}><b>{LETTERS[i]}</b>{topic}</li>)}
       </ol>
-      <button className="key primary" onClick={onStart}>看完了，开始选数</button>
+      <button className="key primary" onClick={onStart}>开始试玩</button>
     </div>
   );
 }
@@ -121,29 +121,33 @@ function Guide({ round, proposal, locked, selected, current, verifier, showTip, 
     const target = targets[round - 1];
     const ready = target.every((digit, i) => digit === proposal[i]);
     return <>
-      <h3>选择密码 <Digits code={target} /></h3>
+      <h3>选择测试密码 <Digits code={target} /></h3>
       <p>
-        {ready ? <>点「验证密码」锁定这组数字，{round === 1 ? "这一轮就能依次测试 A、B、C。" : "接下来测试 D。"}</>
+        {ready ? <>点「验证密码」锁定这组数字。<br />{round === 1 ? "这一轮依次测试 A、B、C。" : "这一轮只需测试 D。"}</>
           : round === 1 ? <>
             {circle}选 5，用奇数测试 A。<br />
             {triangle}也选 5，测试 B 的「两端相等」。<br />
             {square}选 3，测试 C 的「恰好一个 3」。
-          </> : <>用 2 试探{triangle}是否小于 3。D 只看{triangle}，另外两位不影响结果。</>}
+          </> : <>
+            {triangle}只剩 2 和 4，先用 2 测试 D。<br />
+            D 只看{triangle}，另外两位不影响结果。<br />
+            <strong>测试密码不必满足已知条件。</strong>
+          </>}
       </p>
     </>;
   }
   if (selected !== null) {
     return <>
       <h3>测试验证器 {LETTERS[selected]}</h3>
-      <p>{questions[selected].prompt}</p>
+      <p>{questions[selected].prompt}<br />点「测试 {LETTERS[selected]}」，看看验证器的反馈。</p>
     </>;
   }
   const last = current.at(-1);
   if (!last) {
     if (verifier === null) return null;
     return <>
-      <h3>选择验证卡 {LETTERS[verifier]}</h3>
-      <p>点卡片下方或操作台上的高亮字母，选中这张卡。</p>
+      <h3>选择验证器 {LETTERS[verifier]}</h3>
+      <p>点击高亮字母 {LETTERS[verifier]}。<br />卡片下方和操作台上都可以选。</p>
     </>;
   }
   const { explanation, next, tip } = questions[last.cardIndex];
@@ -175,7 +179,7 @@ function PracticeBoard({ restart }: { restart: () => void }) {
   // 先问 A、B、C，再换一组数字问 D。最后让玩家自行推理答案。
   const target = targets[round - 1];
   const verifier = records.length < questions.length ? records.length : null;
-  const odds = records.length === 1 || records.length === 2 ? remainingOdds(markers) : [];
+  const odds = records.length === 1 ? remainingOdds(markers) : [];
   const allowedKeys = records.length >= 3 && markers["1-3"] !== 1
     ? ["1-3"] : odds.map(digit => `2-${digit}`);
   const last = current.at(-1);
@@ -188,11 +192,6 @@ function PracticeBoard({ restart }: { restart: () => void }) {
   function closeNotes() {
     if (dialog === pendingTool) setReviewedAt(records.length);
     setDialog(null);
-  }
-
-  function updateMarkers(next: Markers) {
-    if (records.length === 1 && remainingOdds(next).length) setSelected(null);
-    setMarkers(next);
   }
 
   function select(index: number) {
@@ -247,7 +246,7 @@ function PracticeBoard({ restart }: { restart: () => void }) {
       {dialog === "history" && (
         <GameDialog label="试玩记录" onDismiss={closeNotes}>
           <TestHistory records={records} totalCards={puzzle.ind.length}>
-            <p>每行是一轮。图形下方是本轮测试的数字，字母下方是验证器的回答。</p>
+            <p>每行是一轮，图形下方是测试密码。<br />字母下方是验证器的回答。</p>
             <p className="lesson-legend"><strong className="pass">✓ 通过</strong><strong className="fail">✕ 未通过</strong></p>
             <p className="lesson-tip"><HistoryHint count={records.length} /></p>
           </TestHistory>
@@ -256,22 +255,21 @@ function PracticeBoard({ restart }: { restart: () => void }) {
       {dialog === "marks" && (
         <GameDialog label="试玩标记" onDismiss={closeNotes}>
           <MarkerBoard markers={markers} allowedKeys={allowedKeys}
-            cycleMarker={(col, d) => updateMarkers(nextMarkers(markers, col, d))}
-            onClear={() => updateMarkers({})}>
-            <p>每列对应一个图形。点一下排除，再点确认。正式游戏中点第三次可恢复。</p>
+            cycleMarker={(col, d) => setMarkers(previous => nextMarkers(previous, col, d))}>
+            <p>每列对应一个图形。<br />点一下排除，再点一下确认。<br />正式游戏中点第三次可恢复。</p>
             <p className="lesson-tip" role="status"><MarkHint count={records.length} markers={markers} /></p>
           </MarkerBoard>
         </GameDialog>
       )}
       {dialog === "answer" && (
-        <GameDialog label="提交试玩答案" onDismiss={() => setDialog(null)}>
+        <GameDialog label="提交答案" onDismiss={() => setDialog(null)}>
           <section className="answer-sheet paper">
-            <h2>提交试玩答案</h2>
+            <h2>提交答案</h2>
             <ol className="lesson-clues">
               {questions.map(({ clue }, i) => <li key={LETTERS[i]}><b>{LETTERS[i]}</b>{clue}</li>)}
             </ol>
             <CodeInput value={answer} onChange={code => { setAnswer(code); setWrong(false); }} />
-            {wrong && <p role="status">回答有误，结合确定的条件再想想呢</p>}
+            {wrong && <p role="status">回答有误，结合已确定的条件再想想吧。</p>}
             <div className="answer-actions">
               <button className="key" onClick={() => setDialog(null)}>返回</button>
               <button className="key submit" disabled={answer.includes(0)} onClick={() => {
@@ -287,7 +285,7 @@ function PracticeBoard({ restart }: { restart: () => void }) {
           <section className="answer-sheet paper">
             <h2>答对了！</h2>
             <Digits code={answer} />
-            <p>{triangle}和{circle}相等，都是小于 3 的偶数，只能是 2。唯一的 3 就在{square}上。</p>
+            <p>{triangle}和{circle}相等，都是小于 3 的偶数。<br />所以两端只能是 2，{square}是 3。</p>
             <button className="key primary" onClick={restart}>完成试玩</button>
           </section>
         </GameDialog>

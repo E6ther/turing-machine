@@ -14,6 +14,7 @@ const vite = await createServer({
 after(() => vite.close());
 const storage = new Map();
 globalThis.window = {
+  location: { origin: "https://example.org" },
   localStorage: {
     getItem: key => storage.get(key) ?? null,
     setItem: (key, value) => storage.set(key, value),
@@ -74,6 +75,9 @@ test("设置页沿用上次开局配置，记录损坏或无法读取时使用�
 });
 
 test("试玩标记板只开放指定格子，正式游戏可以操作所有数字", () => {
+  const board = props => renderToStaticMarkup(createElement(MarkerBoard, { markers: {}, ...props }));
+  assert.doesNotMatch(board({ allowedKeys: ["2-1"] }), /清空标记/);
+  assert.match(board({ onClear: () => {} }), /清空标记/);
   function enabled(allowedKeys, markers = {}) {
     const html = renderToStaticMarkup(createElement(MarkerBoard, { markers, allowedKeys }));
     return [...html.matchAll(/<button([^>]*data-mark[^>]*)>/g)]
@@ -209,6 +213,8 @@ test("查看答案后才展示真实规则，字母顺序不受干扰卡或排�
     view, problem: puzzle, records: [], attempt: [1, 1, 1],
   }));
   const retry = render("incorrect", problem);
+  assert.match(retry, /回答有误/);
+  assert.match(render("correct", problem), /仅凭卡片上的线索/);
   assert.doesNotMatch(retry, /答案解析|正确密码|images\/laws/);
   assert.equal(retry.match(/class="confirmed-code"/g)?.length, 1);
   for (const mode of [0, 1, 2]) {
@@ -517,11 +523,40 @@ test("最近 5 局刷新后保留，第 6 局成功加载后只淘汰最久未�
   assert.deepEqual(savedIds(), [ids[0],ids[4],ids[3],ids[2],ids[1]]);
   const next = prepareGame("L1B400000003");
   assert(next.needsConfirmation);
+  assert.equal(next.replacedHash, ids[1]);
+  assert.equal(next.open, undefined);
   assert.deepEqual(savedIds(), [ids[0],ids[4],ids[3],ids[2],ids[1]]);
-  next.open();
+  next.confirm();
   await restore(storage.get(key));
   assert.deepEqual(savedIds(), ["L1B400000003",ids[0],ids[4],ids[3],ids[2]]);
   assert.equal(state().resumeGame(ids[1]), false);
+});
+
+test("满档时随机开局和每日挑战均需确认，取消不抽题、不改存档，续局不受限", t => {
+  state().clearState();
+  const random = t.mock.method(Math, "random", () => 0.2);
+  const ids = ["L1A400000001","L1B500000002","L1C600000003","L1E500000004","L1I600000005"];
+  for (const id of ids) openGame(id);
+  const before = new Map(storage);
+  const settings = { m: 0, d: 0, n: 6 };
+  for (const input of [settings, dailyHash(challengeDay()), dailyHash(challengeDay()-1), "L1A400000006"]) {
+    const entry = prepareGame(input);
+    assert.equal(entry.needsConfirmation, true);
+    assert.equal(entry.replacedHash, ids[0]);
+    assert.equal(entry.open, undefined);
+  }
+  assert.throws(() => prepareGame("invalid"), /题号格式不正确/);
+  assert.equal(random.mock.callCount(), 0);
+  assert.deepEqual(storage, before);
+  const resume = prepareGame("#l1 a4 00000001");
+  assert.equal(resume.needsConfirmation, false);
+  resume.open();
+  const next = prepareGame(settings);
+  assert.equal(next.replacedHash, ids[1]);
+  next.confirm();
+  assert.match(state().hash, /^L1A6/);
+  assert.deepEqual(savedIds().slice(1), [ids[0],ids[4],ids[3],ids[2]]);
+  state().clearState();
 });
 
 test("答错仍可继续，答对和查看答案只移除当前局，复盘不会让它重新出现", async () => {

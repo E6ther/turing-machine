@@ -15,7 +15,7 @@ export function MarkersBox() {
 interface MarkerBoardProps {
   markers: Markers;
   cycleMarker: (col: number, digit: number) => void;
-  onClear: () => void;
+  onClear?: () => void;
   allowedKeys?: string[];
   children?: ReactNode;
 }
@@ -50,13 +50,15 @@ export function MarkerBoard({ markers, cycleMarker, onClear, allowedKeys, childr
           );
         }))}
       </div>
-      <button
-        className="clear-marks"
-        disabled={!Object.keys(markers).length}
-        onClick={() => { if (window.confirm("清空所有数字标记？")) onClear(); }}
-      >
-        清空标记
-      </button>
+      {onClear && (
+        <button
+          className="clear-marks"
+          disabled={!Object.keys(markers).length}
+          onClick={() => { if (window.confirm("清空所有数字标记？")) onClear(); }}
+        >
+          清空标记
+        </button>
+      )}
     </section>
   );
 }
