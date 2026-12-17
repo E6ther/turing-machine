@@ -5,9 +5,10 @@ import { ColorShape } from "./ColorShape";
 interface CodeInputProps {
   value: Code;
   onChange: (code: Code) => void;
+  target?: Code;
 }
 
-export function CodeInput({ value, onChange }: CodeInputProps) {
+export function CodeInput({ value, onChange, target }: CodeInputProps) {
   return (
     <div className="code-pad" role="group" aria-label="选择密码">
       {value.map((digit, i) => (
@@ -17,6 +18,7 @@ export function CodeInput({ value, onChange }: CodeInputProps) {
             <button
               key={d}
               aria-label={`${SHAPE_NAMES[i]} ${d}`}
+              disabled={target && target[i] !== d}
               aria-pressed={digit === d}
               onClick={() => {
                 const next: Code = [...value];

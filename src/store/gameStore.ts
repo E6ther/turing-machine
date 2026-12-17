@@ -4,8 +4,7 @@ import type { Code, Problem, ActiveVerifier, TestRecord } from "../core/types";
 import { isCode, resolveProblem } from "../core/machine";
 import { normalizeHash } from "../core/puzzleLink";
 import { localProblem } from "../core/localPuzzle";
-
-type Mark = 0 | 1 | 2;
+import { nextMarkers, type Markers } from "../core/markers";
 
 interface GameState {
   problem: Problem | null;
@@ -21,7 +20,7 @@ interface GameState {
   mode: number;
   hash: string;
   par: number;
-  markers: Record<string, Mark>;
+  markers: Markers;
   paused: SavedGame[];
 
   setProblem: (p: Problem) => void;
@@ -33,7 +32,7 @@ interface GameState {
   submitFinalAnswer: (code: Code) => boolean;
   backToCodeInput: () => void;
   nextRound: () => void;
-  setMarkers: (markers: Record<string, Mark>) => void;
+  setMarkers: (markers: Markers) => void;
   cycleMarker: (col: number, d: number) => void;
   clearState: () => void;
 }
@@ -51,7 +50,7 @@ function buildDisplayOrder(ind: number[], mode: number, fake?: number[]): number
 interface SavedGame {
   lawIds: number[];
   records: TestRecord[];
-  markers: Record<string, Mark>;
+  markers: Markers;
   phase: "idle" | "playing" | "solved" | "failed";
   gamePhase: "code-input" | "verifier-select";
   confirmedCode: Code | null;
@@ -323,20 +322,7 @@ export const useGameStore = create<GameState>()(
 
       setMarkers: (markers) => set({ markers }),
 
-      cycleMarker: (col, d) => {
-        const key = `${col}-${d}`;
-        set((s) => {
-          const cur = s.markers[key] ?? 0;
-          // 未标记 → 排除 → 确定 → 未标记
-          const next: Mark = cur === 0 ? 2 : cur === 2 ? 1 : 0;
-          if (next === 0) {
-            const nextMap = { ...s.markers };
-            delete nextMap[key];
-            return { markers: nextMap };
-          }
-          return { markers: { ...s.markers, [key]: next } };
-        });
-      },
+      cycleMarker: (col, d) => set(s => ({ markers: nextMarkers(s.markers, col, d) })),
 
       clearState: () => set({
         paused: [],

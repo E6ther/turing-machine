@@ -29,9 +29,12 @@ const { localHash, gamePath, puzzleLink, isPuzzleHash } = await vite.ssrLoadModu
 const { PuzzleNumber } = await vite.ssrLoadModule("/src/components/PuzzleNumber.tsx");
 const { localProblem, newLocalProblem } = await vite.ssrLoadModule("/src/core/localPuzzle.ts");
 const { localPar } = await vite.ssrLoadModule("/src/core/localRules.ts");
+const { nextMarkers } = await vite.ssrLoadModule("/src/core/markers.ts");
 const { useGameStore: store, unfinishedGames, prepareGame } = await vite.ssrLoadModule("/src/store/gameStore.ts");
 const openGame = hash => prepareGame(hash).open();
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
+const { GameConsole } = await vite.ssrLoadModule("/src/components/GameControls.tsx");
+const { MarkerBoard } = await vite.ssrLoadModule("/src/components/MarkersBox.tsx");
 const problem = localProblem("L1E600000000");
 
 function snapshot(p) {
@@ -47,6 +50,68 @@ function checkSolution(p) {
     assert(matches(i).length >= 2, p.hash + " redundant " + id);
   }
 }
+
+test("试玩标记板只开放指定格子，正式游戏可以操作所有数字", () => {
+  function enabled(allowedKeys, markers = {}) {
+    const html = renderToStaticMarkup(createElement(MarkerBoard, { markers, allowedKeys }));
+    return [...html.matchAll(/<button([^>]*data-mark[^>]*)>/g)]
+      .filter(([,attrs]) => !attrs.includes("disabled"))
+      .map(([,attrs]) => attrs.match(/aria-label="([^，]+)/)[1]);
+  }
+  assert.equal(enabled(undefined).length, 15);
+  assert.deepEqual(enabled([]), []);
+  assert.deepEqual(enabled(["2-1","2-3","2-5"]), ["紫圆形 1","紫圆形 3","紫圆形 5"]);
+  assert.deepEqual(enabled(["1-3"], {"1-3":2}), ["黄方块 3"]);
+  assert.deepEqual(enabled([], {"1-3":1}), []);
+});
+
+test("数字标记可排除奇数、确认数字和恢复，不改动原标记和正式存档", () => {
+  const before = store.getState().markers;
+  let marks = {};
+  for (const digit of [1,3,5]) marks = nextMarkers(marks, 2, digit);
+  assert.deepEqual(marks, {"2-1":2, "2-3":2, "2-5":2});
+  const excluded = nextMarkers(marks, 1, 3);
+  const confirmed = nextMarkers(excluded, 1, 3);
+  assert.equal(excluded["1-3"], 2);
+  assert.equal(confirmed["1-3"], 1);
+  assert.deepEqual(nextMarkers(confirmed, 1, 3), marks);
+  assert.equal(store.getState().markers, before);
+});
+
+test("规则页例题的四张卡、两轮反馈和唯一解与教学步骤一致", () => {
+  const puzzle = localProblem("L1A40000003J");
+  assert.deepEqual(puzzle.ind, [7,12,9,2]);
+  assert.deepEqual(puzzle.verifiers.map(v => v.lawId), [36,90,47,25]);
+  assert.deepEqual(puzzle.verifiers.map((v,i) => v.fn(i < 3 ? [5,3,5] : [2,5,4])), [false,true,true,true]);
+  assert.deepEqual(puzzle.secretCode, [2,3,2]);
+  checkSolution(puzzle);
+});
+
+test("只有引导试玩限制选数、提问和提交，正式游戏不受影响", () => {
+  const target = [5,3,5];
+  const guide = { target, verifier: 0 };
+  function enabled(props) {
+    const html = renderToStaticMarkup(createElement(GameConsole, {
+      proposal: target, confirmed: null, selected: null, questionCount: 0,
+      results: Array(4).fill(undefined), ...props,
+    }));
+    return [...html.matchAll(/<button([^>]*)>([^<]+)<\/button>/g)]
+      .filter(([,attrs]) => !attrs.includes("disabled")).map(([, ,label]) => label);
+  }
+  assert.deepEqual(enabled({guide,proposal:[5,3,0]}), ["5","3","5"]);
+  assert.deepEqual(enabled({guide}), ["5","3","5","验证密码"]);
+  assert.deepEqual(enabled({guide,confirmed:target}), ["A","返回"]);
+  assert.deepEqual(enabled({guide:{target,verifier:"marks"},confirmed:target,questionCount:1}), []);
+  assert.deepEqual(enabled({guide:{target,verifier:1},confirmed:target,questionCount:1}), ["B"]);
+  assert.deepEqual(enabled({guide:{target,verifier:"history"},confirmed:target,questionCount:2}), []);
+  assert.deepEqual(enabled({guide:{target,verifier:2},confirmed:target,questionCount:2}), ["C"]);
+  assert.deepEqual(enabled({guide:{target,verifier:"marks"},confirmed:target,questionCount:3}), []);
+  assert.deepEqual(enabled({guide:{target,verifier:3},confirmed:target,questionCount:3}), ["下一轮"]);
+  assert.deepEqual(enabled({guide:{target:[2,5,4],verifier:"history"},confirmed:[2,5,4],questionCount:1}), []);
+  assert.deepEqual(enabled({guide:{target:[2,5,4],verifier:null},confirmed:[2,5,4],questionCount:1}), ["提交答案"]);
+  assert.equal(enabled({}).length, 17);
+  assert.deepEqual(enabled({confirmed:target}), ["A","B","C","D","返回","提交答案"]);
+});
 
 test("本地 27 种配置均为唯一解且无冗余，切换模式保留真实题目", () => {
   const ends = [4,7,10,13,15,17,18,19,21,22,23,24,25,27,30,32,33,35,36,38,41,42,44,47,48];

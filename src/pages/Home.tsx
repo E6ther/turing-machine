@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import decoder from "../assets/decoder.svg";
 import { challengeDate, challengeDay, dailyHash, dailyHashForDate, dailyProgress, nextChallengeAt, parseDailyHash } from "../core/daily";
 import { DIFFICULTIES, MODES } from "../core/constants";
@@ -155,12 +155,12 @@ export function Home() {
           </button>
           <ContinueGame />
           <DailyChallenge />
-          <a href={`${import.meta.env.BASE_URL}rules_CNS.pdf`} target="_blank" rel="noopener noreferrer">
+          <Link to="/rules">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
               <path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6v14" />
             </svg>
             规则说明
-          </a>
+          </Link>
         </div>
       </main>
       <footer>

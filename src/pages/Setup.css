@@ -148,7 +148,7 @@ html:has(.setup) { overflow-y: auto; }
   margin-bottom: 3px; /* 为底部阴影留出空间，与输入框对齐 */
   background: #c7ebfa;
 }
-.setup button:disabled {
+.setup button:disabled:where(:not([data-mark])) {
   color: #57746a;
   border-color: #99b2a7;
   background: #e1ebe4;

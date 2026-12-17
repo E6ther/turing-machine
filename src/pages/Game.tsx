@@ -12,6 +12,7 @@ import { GameControls } from "../components/GameControls";
 import { GameDialog } from "../components/GameDialog";
 import { TestHistory } from "../components/TestHistory";
 import { MarkersBox } from "../components/MarkersBox";
+import { NotesTools } from "../components/NotesTools";
 import { ShareButton } from "../components/ShareButton";
 import "./Game.css";
 
@@ -81,16 +82,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
             displayOrder={displayOrder} results={results} selected={playing ? selected : null}
             canSelect={canSelect} onSelect={selectVerifier}
           />
-          <div className="notes-tools">
-            <button onClick={() => setNotes("history")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2" /></svg>
-              历史记录
-            </button>
-            <button onClick={() => setNotes("marks")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4M4 16l4 4"/></svg>
-              数字标记
-            </button>
-          </div>
+          <NotesTools onOpen={setNotes} />
           {playing ? (
             <GameControls
               results={results}

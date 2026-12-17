@@ -8,6 +8,7 @@ interface VerifierPanelProps {
   selected: number | null;
   canSelect: boolean;
   onSelect: (index: number) => void;
+  guidedIndex?: number;
 }
 
 function cardImgSrc(cardId: number, size: "small" | "full") {
@@ -39,7 +40,7 @@ function Thumbnail({ cardId, eager }: { cardId: number; eager: boolean }) {
   );
 }
 
-export function VerifierPanel({ displayOrder, results, selected, canSelect, onSelect }: VerifierPanelProps) {
+export function VerifierPanel({ displayOrder, results, selected, canSelect, onSelect, guidedIndex }: VerifierPanelProps) {
   const [preview, setPreview] = useState<{ cardId: number; label: string } | null>(null);
   const paired = displayOrder[0]?.length > 1;
 
@@ -65,7 +66,7 @@ export function VerifierPanel({ displayOrder, results, selected, canSelect, onSe
               <button
                 className="clue-label"
                 aria-pressed={selected === i}
-                disabled={!canSelect || result !== undefined}
+                disabled={!canSelect || result !== undefined || (guidedIndex !== undefined && guidedIndex !== i)}
                 onClick={() => onSelect(i)}
               >
                 {label}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { LETTERS, SHAPE_NAMES } from "../core/constants";
 import type { TestRecord } from "../core/types";
 import { ColorShape } from "./ColorShape";
@@ -6,9 +6,10 @@ import { ColorShape } from "./ColorShape";
 interface TestHistoryProps {
   records: TestRecord[];
   totalCards: number;
+  children?: ReactNode;
 }
 
-export function TestHistory({ records, totalCards }: TestHistoryProps) {
+export function TestHistory({ records, totalCards, children }: TestHistoryProps) {
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = scroll.current;
@@ -32,6 +33,7 @@ export function TestHistory({ records, totalCards }: TestHistoryProps) {
         </svg>
         历史记录
       </h2>
+      {children}
       <div ref={scroll} className="history-scroll">
         <table>
           <thead>
