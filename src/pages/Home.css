@@ -183,10 +183,16 @@ html:has(.home) {
 }
 .daily-form label { font-size: 1.2rem; font-weight: 800; }
 .daily-form input, .daily-form button {
+  width: 100%;
   min-width: 0;
   border: 2px solid var(--ink);
   border-radius: .75rem;
   padding: .6rem;
+}
+.daily-form input:focus {
+  outline: 2px solid transparent;
+  border-color: #158456;
+  box-shadow: inset 0 0 0 1px #158456;
 }
 .daily-form button {
   background: #158456;
