@@ -111,21 +111,35 @@ html:has(.home) {
 }
 .resume-list h2 { font-size: 1.35rem; font-weight: 900; }
 .resume-list p { color: #46645d; font-size: .85rem; margin-top: -.5rem; }
-.resume-list button {
+.resume-row {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: .2rem;
-  padding: .7rem .9rem;
+  grid-template-columns: minmax(0, 1fr) 3rem;
   background: white;
   border: 2px solid var(--ink);
   box-shadow: 0 3px var(--ink);
   border-radius: .8rem;
+}
+.resume-row button { cursor: pointer; }
+.resume-row button:focus-visible { outline-offset: -4px; }
+.resume-play {
+  display: grid;
+  gap: .2rem;
+  padding: .7rem .8rem;
+  border-radius: .7rem 0 0 .7rem;
   font-size: .875rem;
   text-align: left;
-  cursor: pointer;
 }
-.resume-list button:hover { background: #e5faeb; }
+.resume-play:hover { background: #e5faeb; }
+.resume-delete {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 44px;
+  border-left: 1px solid #c5d9ce;
+  border-radius: 0 .7rem .7rem 0;
+  color: #a6382b;
+}
+.resume-delete:hover { background: #ffebe2; }
 .resume-title {
   display: flex;
   flex-wrap: wrap;
@@ -135,8 +149,13 @@ html:has(.home) {
   font-weight: 800;
 }
 .resume-title b { font-size: .8rem; padding: 2px 7px; border-radius: 6px; background: #b9efd1; }
+.resume-title > span { font-family: Consolas, ui-monospace, monospace; }
 .resume-list strong { color: #14694e; }
-.resume-list svg { grid-row: 1 / 4; grid-column: 2; }
+@media (max-width: 390px) {
+  .resume-list { padding: 1rem .75rem; }
+  .resume-play { padding-inline: .55rem; }
+  .resume-title { font-size: .9rem; gap: .35rem; }
+}
 .home .dialog-close { cursor: pointer; }
 
 .home-actions .daily-button {

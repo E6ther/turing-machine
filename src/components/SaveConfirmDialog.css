@@ -1,0 +1,20 @@
+.save-confirm {
+  width: min(380px, 100vw - 32px);
+  padding: 24px 20px;
+  display: grid;
+  gap: 14px;
+  text-align: center;
+}
+.save-confirm.paper h2 { justify-content: center; margin: 0; font-size: 1.2rem; }
+.save-confirm p { line-height: 1.65; color: #405e56; }
+.save-confirm-target {
+  display: grid;
+  padding: 8px;
+  border-radius: 10px;
+  font-size: .85rem;
+  color: #903525;
+  background: #ffebe2;
+}
+.save-confirm strong { font: bold 1.1rem/1.6 Consolas, ui-monospace, monospace; }
+.save-confirm button { cursor: pointer; }
+.save-confirm .key.primary { background: #ac382d; }

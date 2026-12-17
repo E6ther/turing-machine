@@ -559,6 +559,62 @@ test("满档时随机开局和每日挑战均需确认，取消不抽题、不�
   state().clearState();
 });
 
+test("删除指定存档后刷新仍生效，保留其他局的顺序和进度", async () => {
+  state().clearState();
+  const first = "L1A400000001";
+  const daily = dailyHash(challengeDay() - 1);
+  const last = "L1B500000002";
+  openGame(first);
+  state().cycleMarker(2, 5);
+  state().confirmCode();
+  state().selectVerifier(0);
+  state().testVerifier();
+  openGame(daily);
+  openGame(last);
+  state().setProposal([2, 4, 3]);
+  const progress = dailyProgress(challengeDay());
+
+  state().deleteSave(daily);
+  await restore(storage.get(key));
+  assert.deepEqual(savedIds(), [last, first]);
+  assert.deepEqual(state().proposal, [2, 4, 3]);
+  assert.equal(state().resumeGame(daily), false);
+  assert.deepEqual(dailyProgress(challengeDay()), progress);
+
+  state().deleteSave("#l1 b5 00000002");
+  await restore(storage.get(key));
+  assert.equal(state().phase, "idle");
+  assert.equal(state().problem, null);
+  assert.deepEqual(savedIds(), [first]);
+  assert.equal(state().resumeGame(first), true);
+  assert.deepEqual(state().markers, {"2-5": 2});
+  assert.equal(state().records.length, 1);
+
+  state().deleteSave(first);
+  await restore(storage.get(key));
+  assert.deepEqual(savedIds(), []);
+  openGame(first);
+  assert.deepEqual(state().markers, {});
+  assert.deepEqual(state().records, []);
+  state().clearState();
+});
+
+test("删除满档中的一局后可直接开新题，删除暂停局不会清空已结束的对局", () => {
+  state().clearState();
+  const ids = ["L1A400000001","L1B500000002","L1C600000003","L1E500000004","L1I600000005"];
+  for (const id of ids) openGame(id);
+  state().deleteSave(ids[2]);
+  const next = prepareGame("L1B400000003");
+  assert.equal(next.needsConfirmation, false);
+  next.open();
+  store.setState({phase: "solved"});
+  state().deleteSave(ids[0]);
+  assert.deepEqual(savedIds(), [ids[4],ids[3],ids[1]]);
+  assert.equal(state().phase, "solved");
+  assert.equal(state().hash, "L1B400000003");
+  state().clearState();
+});
+
 test("答错仍可继续，答对和查看答案只移除当前局，复盘不会让它重新出现", async () => {
   state().clearState();
   for (const id of ["L1A400000001","L1B500000002","L1C600000003"]) openGame(id);

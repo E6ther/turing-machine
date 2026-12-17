@@ -7,6 +7,7 @@ import { gamePath, normalizeHash } from "../core/puzzleLink";
 import { unfinishedGames, useGameStore } from "../store/gameStore";
 import { GameDialog } from "../components/GameDialog";
 import { PuzzleNumber } from "../components/PuzzleNumber";
+import { SaveConfirmDialog } from "../components/SaveConfirmDialog";
 import "./Home.css";
 
 function today() {
@@ -17,7 +18,9 @@ function today() {
 function ContinueGame() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const games = unfinishedGames(useGameStore());
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const state = useGameStore();
+  const games = unfinishedGames(state);
 
   return (
     <>
@@ -37,23 +40,38 @@ function ContinueGame() {
             {games.map(game => {
               const hash = normalizeHash(game.hash);
               const day = parseDailyHash(hash);
+              const date = day === null ? null : challengeDate(day);
+              const label = date ? `每日挑战 ${date}` : `题号 #${hash}`;
               return (
-                <button key={hash} onClick={() => navigate(gamePath(hash), { replace: true })}>
-                  <span className="resume-title">
-                    <b>{day !== null ? "每日挑战" : "本地"}</b>
-                    {day !== null ? challengeDate(day) : <PuzzleNumber hash={hash} />}
-                  </span>
-                  <span>{MODES[game.mode]} · {DIFFICULTIES[game.difficulty]} · {game.lawIds.length} 个验证器</span>
-                  <strong>第 {game.currentRound} 轮 · 已问 {game.records.length} 次</strong>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m9 5 7 7-7 7" />
-                  </svg>
-                </button>
+                <div className="resume-row" key={hash}>
+                  <button className="resume-play" onClick={() => navigate(gamePath(hash), { replace: true })}>
+                    <span className="resume-title">
+                      <b>{date ? "每日挑战" : "本地"}</b>
+                      {date ?? <PuzzleNumber hash={hash} />}
+                    </span>
+                    <span>{MODES[game.mode]} · {DIFFICULTIES[game.difficulty]} · {game.lawIds.length} 个验证器</span>
+                    <strong>第 {game.currentRound} 轮 · 已问 {game.records.length} 次</strong>
+                  </button>
+                  <button className="resume-delete" aria-haspopup="dialog" title="删除存档"
+                    aria-label={`删除${label} 的存档`}
+                    onClick={() => setPendingDelete(hash)}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" />
+                    </svg>
+                  </button>
+                </div>
               );
             })}
           </section>
         </GameDialog>
+      )}
+      {pendingDelete && (
+        <SaveConfirmDialog reason="delete" hash={pendingDelete} onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            state.deleteSave(pendingDelete);
+            setPendingDelete(null);
+          }} />
       )}
     </>
   );

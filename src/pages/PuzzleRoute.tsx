@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { isCode } from "../core/machine";
 import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
-import { SaveLimitDialog } from "../components/SaveLimitDialog";
+import { SaveConfirmDialog } from "../components/SaveConfirmDialog";
 import { prepareGame, useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
 import { Home } from "./Home";
@@ -53,7 +53,7 @@ function PuzzleEntry({ hash }: { hash: string }) {
     if (!entry.needsConfirmation) return null;
     return (
       <main className="home">
-        <SaveLimitDialog replacedHash={entry.replacedHash} onConfirm={entry.confirm}
+        <SaveConfirmDialog reason="limit" hash={entry.replacedHash} onConfirm={entry.confirm}
           onCancel={() => navigate("/", { replace: true })} />
       </main>
     );

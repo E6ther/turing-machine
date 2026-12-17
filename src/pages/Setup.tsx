@@ -4,7 +4,7 @@ import { gamePath } from "../core/puzzleLink";
 import type { GameSettings } from "../core/types";
 import { prepareGame, useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
-import { SaveLimitDialog } from "../components/SaveLimitDialog";
+import { SaveConfirmDialog } from "../components/SaveConfirmDialog";
 import "./Setup.css";
 
 const MODES = [
@@ -194,7 +194,7 @@ export function Setup() {
           </div>
         </form>
       </div>
-      {pending && <SaveLimitDialog replacedHash={pending.replacedHash}
+      {pending && <SaveConfirmDialog reason="limit" hash={pending.replacedHash}
         onCancel={() => setPending(null)} onConfirm={() => handleOpen(pending.action, pending.confirm)} />}
     </main>
   );

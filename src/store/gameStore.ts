@@ -25,6 +25,7 @@ interface GameState {
 
   setProblem: (p: Problem) => void;
   resumeGame: (hash: string) => boolean;
+  deleteSave: (hash: string) => void;
   setProposal: (code: Code) => void;
   confirmCode: () => void;
   selectVerifier: (index: number) => void;
@@ -202,23 +203,29 @@ function restoreGames(saved: unknown, current: GameState): GameState {
   return { ...active, paused };
 }
 
+function emptyGame() {
+  return {
+    problem: null,
+    verifiers: [],
+    displayOrder: [],
+    records: [],
+    proposal: [1, 1, 1] as Code,
+    phase: "idle" as const,
+    gamePhase: "code-input" as const,
+    confirmedCode: null,
+    selectedVerifierIndex: null,
+    currentRound: 1,
+    mode: 0,
+    hash: "",
+    par: 0,
+    markers: {},
+  };
+}
+
 export const useGameStore = create<GameState>()(
   persist(
     (set, get) => ({
-      problem: null,
-      verifiers: [],
-      displayOrder: [],
-      records: [],
-      proposal: [1, 1, 1],
-      phase: "idle",
-      gamePhase: "code-input",
-      confirmedCode: null,
-      selectedVerifierIndex: null,
-      currentRound: 1,
-      mode: 0,
-      hash: "",
-      par: 0,
-      markers: {},
+      ...emptyGame(),
       paused: [],
 
       setProblem: (p) => set(state => ({
@@ -249,6 +256,16 @@ export const useGameStore = create<GameState>()(
         if (restored === state) return false;
         set({ ...restored, paused: otherGames(state, hash) });
         return true;
+      },
+
+      deleteSave: (input) => {
+        const hash = normalizeHash(input);
+        const state = get();
+        if (state.phase === "playing" && normalizeHash(state.hash) === hash) {
+          set(emptyGame());
+        } else {
+          set({ paused: state.paused.filter(game => normalizeHash(game.hash) !== hash) });
+        }
       },
 
       setProposal: (code) => {
@@ -324,23 +341,7 @@ export const useGameStore = create<GameState>()(
 
       cycleMarker: (col, d) => set(s => ({ markers: nextMarkers(s.markers, col, d) })),
 
-      clearState: () => set({
-        paused: [],
-        problem: null,
-        verifiers: [],
-        displayOrder: [],
-        records: [],
-        proposal: [1, 1, 1],
-        phase: "idle",
-        gamePhase: "code-input",
-        confirmedCode: null,
-        selectedVerifierIndex: null,
-        currentRound: 1,
-        mode: 0,
-        hash: "",
-        par: 0,
-        markers: {},
-      }),
+      clearState: () => set({ ...emptyGame(), paused: [] }),
     }),
     {
       name: "turing-machine-game",
