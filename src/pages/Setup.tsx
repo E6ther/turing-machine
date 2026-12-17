@@ -1,15 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { startProblem } from "../core/puzzleSource";
+import { newLocalProblem } from "../core/localPuzzle";
 import { gamePath } from "../core/puzzleLink";
-import { openGame, useGameStore } from "../store/gameStore";
+import { prepareGame, useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
 import "./Setup.css";
-
-const SOURCES = [
-  { value: 0, label: "本地生成" },
-  { value: 1, label: "官方题库" },
-];
 
 const MODES = [
   { value: 0, label: "经典", desc: "每个验证器对应一张标准卡。" },
@@ -82,38 +77,23 @@ function OptionGroup({ label, options, value, onChange, icon }: OptionGroupProps
 export function Setup() {
   const navigate = useNavigate();
 
-  const [source, setSource] = useState(0);
   const [mode, setMode] = useState(0);
   const [difficulty, setDifficulty] = useState(1);
   const [verifierCount, setVerifierCount] = useState(4);
   const [searchHash, setSearchHash] = useState("");
-  const [loading, setLoading] = useState<"start" | "search" | null>(null);
-  const pending = useRef<AbortController | null>(null);
 
-  // 返回首页续玩时，之前发出的取题请求不能再切换对局。
-  useEffect(() => () => pending.current?.abort(), []);
-
-  const handleOpen = async (action: "start" | "search") => {
-    if (pending.current || (action === "search" && !searchHash.trim())) return;
-    setLoading(action);
-    pending.current = new AbortController();
-    const { signal } = pending.current;
+  const handleOpen = (action: "start" | "search") => {
     try {
       if (action === "search") {
-        await openGame(searchHash, signal);
+        prepareGame(searchHash).open();
       } else {
-        const settings = { m: mode, d: difficulty, n: verifierCount };
-        const problem = await startProblem(settings, source === 0, signal);
-        if (signal.aborted) return;
+        const problem = newLocalProblem({ m: mode, d: difficulty, n: verifierCount });
         const store = useGameStore.getState();
         if (!store.resumeGame(problem.hash)) store.setProblem(problem);
       }
-      if (!signal.aborted) navigate(gamePath(useGameStore.getState().hash), { replace: true });
+      navigate(gamePath(useGameStore.getState().hash), { replace: true });
     } catch (e) {
-      if (!signal.aborted) alert(e instanceof Error ? e.message : "获取题目失败，请重试。");
-    } finally {
-      pending.current = null;
-      if (!signal.aborted) setLoading(null);
+      alert(e instanceof Error ? e.message : "无法打开题目。");
     }
   };
 
@@ -133,18 +113,6 @@ export function Setup() {
 
         <div className="setup-controls">
           <OptionGroup
-            label="题目来源" options={SOURCES} value={source} onChange={setSource}
-            icon={value => (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                {value === 0 ? (
-                  <path d="M9 3h6m-3 0v4M5 7h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm3 5v2m8-2v2m-6 3h4" />
-                ) : (
-                  <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18" /></>
-                )}
-              </svg>
-            )}
-          />
-          <OptionGroup
             label="游戏模式" options={MODES} value={mode} onChange={setMode}
             icon={m => <ModeIcon mode={m} />}
           />
@@ -162,11 +130,11 @@ export function Setup() {
           <OptionGroup
             label="验证器数量" options={VERIFIER_OPTIONS} value={verifierCount} onChange={setVerifierCount}
           />
-          <button className="setup-key setup-start" onClick={() => handleOpen("start")} disabled={!!loading}>
+          <button className="setup-key setup-start" onClick={() => handleOpen("start")}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 4.8a2 2 0 0 1 3-1.73l12.45 7.2a2 2 0 0 1 0 3.46L8 20.93a2 2 0 0 1-3-1.73z" />
             </svg>
-            {loading === "start" ? "加载中…" : "开始游戏"}
+            开始游戏
           </button>
         </div>
 
@@ -182,13 +150,13 @@ export function Setup() {
               spellCheck={false}
               value={searchHash}
               onChange={event => setSearchHash(event.target.value)}
-              placeholder="输入本地或官方题号"
+              placeholder="输入本地或每日挑战题号"
             />
-            <button className="setup-key" disabled={!!loading || !searchHash.trim()}>
+            <button className="setup-key" disabled={!searchHash.trim()}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
               </svg>
-              {loading === "search" ? "搜索中…" : "搜索"}
+              搜索
             </button>
           </div>
         </form>

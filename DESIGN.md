@@ -25,7 +25,10 @@ turing-machine/
 │   │   ├── lawMap.ts           # law ID → 验证函数映射表
 │   │   ├── criteriaCards.ts    # 48 张标准卡定义（关联 lawId）
 │   │   ├── machine.ts          # 组装问题 + 执行验证
-│   │   ├── apiScraper.ts       # 从 turingmachine.info 抓题
+│   │   ├── localPuzzle.ts      # 按种子生成题目
+│   │   ├── localRules.ts       # 规则集合与 PAR 计分
+│   │   ├── daily.ts            # 每日挑战与完成记录
+│   │   ├── puzzleLink.ts       # 题号解析、分享链接
 │   │   └── constants.ts        # 常量
 │   ├── store/
 │   │   └── gameStore.ts        # 游戏状态 (Zustand)
@@ -73,22 +76,11 @@ interface ActiveVerifier {
   fn: (code: Code) => boolean;
 }
 
-// API 返回的原始数据
-interface ApiResponse {
-  status: string;
-  curDate: string;
-  idPartie: number;
-  color: number;           // crypt 类型标记（本游戏忽略）
-  hash: string;
-  m: number | string;      // 游戏模式: 0=经典, 1=极限, 2=噩梦
-  d: number;               // 难度
-  n: number | string;      // 验证器数量
-  code: number;            // 秘密密码（3位数）
-  par: number;             // 标准杆验证次数
-  ind: number[];           // 标准卡 ID 列表
-  law: number[];           // law ID 列表
-  crypt: number[];         // 密文（本游戏忽略）
-  fake?: number[];         // [极限模式] 假验证器卡片 ID 列表
+// 随机开局设置
+interface GameSettings {
+  m: number;               // 0=经典，1=极限，2=噩梦
+  d: number;               // 0=简单，1=标准，2=困难
+  n: number;               // 4、5、6 个验证器
 }
 
 // 解析后的问题
@@ -98,7 +90,9 @@ interface Problem {
   ind: number[];
   mode: number;
   fake?: number[];
-  hash: string;            // API 返回的 hash，用于分享/搜索谜题
+  hash: string;            // 本地题号或每日挑战题号
+  difficulty: number;
+  par: number;
 }
 
 // 单次验证记录
@@ -127,13 +121,13 @@ interface TestRecord {
 ## 核心数据流
 
 ```
-官网 API (?uuid=&m=&d=&n=)
+本地随机开局 / 按题号搜索 / 每日挑战 / 分享链接
    │
    ▼
-{ code:254, ind:[2,6,13,17], law:[25,38,95,87], m:0, fake? }
+题号 → 恢复已有进度，或按对应种子生成唯一解、无冗余的题目
    │
-   ├── api.law → verifiers[]  ← 只含 { lawId, fn }，只管验证
-   ├── api.ind → displayOrder ← 只含卡片 ID，只管展示
+   ├── lawIds → verifiers[]   ← 只含 { lawId, fn }，只管验证
+   ├── ind → displayOrder     ← 只含卡片 ID，只管展示
    │
    ▼
 展示层 (VerifierPanel) ─── displayOrder ─── 卡片图片
@@ -206,7 +200,7 @@ displayOrder 各模式构造:
 | `confirmedCode` | `Code \| null` | 本轮已确认的密码 |
 | `selectedVerifierIndex` | `number \| null` | 验证阶段选中的位置下标 |
 | `mode` | `number` | 游戏模式（0/1/2） |
-| `hash` | `string` | API 返回的谜题 hash |
+| `hash` | `string` | 本地题号或每日挑战题号 |
 | `markers` | `Record<string, Mark>` | 标记框状态，key=`"${col}-${digit}"`，value=0/1/2 |
 
 ### 核心动作
@@ -249,22 +243,9 @@ PuzzleRoute 在进入首页时自动恢复进行中的对局。恢复时重新�
 
 ## 验证流程
 
-```typescript
-// 从 API 解析问题
-function resolveProblem(api: ApiResponse): Problem {
-  return {
-    secretCode: parseCode(String(api.code)),
-    verifiers: api.law.map((lawId) => ({
-      lawId,
-      fn: getLawFn(lawId),
-    })),
-    ind: api.ind,
-    mode: Number(api.m),
-    fake: api.fake,
-    hash: api.hash,            // 保留 hash 用于分享/搜索
-  };
-}
+生成器与存档恢复共用 `resolveProblem`。它从题号读取模式、难度和验证器数量，校验密码、卡片和 PAR，并用 `getLawFn` 恢复每张卡对应的验证函数。
 
+```typescript
 // 单卡片验证（由 gameStore.testVerifier() 调用）
 // selectedVerifierIndex 直接作为 verifiers 下标
 function testSingleVerifier(
@@ -277,12 +258,10 @@ function testSingleVerifier(
 
 ### Hash 分享与搜索
 
-游戏页面上方显示 `#{hash}`（title 形式，text-4xl font-black），右侧带"分享"按钮：
-
-- 点击"分享"复制 `#{无空格hash}` 到剪贴板（自动去除中间空格）
-- 按钮状态：点击后显示"已复制" 2 秒，图标颜色变为 `#e6e6e6`
-- 复制的 hash 可在设置页"搜索谜题"中粘贴使用
-- 搜索请求：`GET /api/api.php?uuid=...&h={hash}`
+- 点击题号复制带 `#` 的题号，搜索时忽略空格、开头的 `#` 和大小写。
+- 分享按钮复制当前部署路径下的 `?h=题号` 链接，不包含答案和进度。
+- 本地随机题以 `L1` 开头，后接模式与难度字母、验证器数量和六位 base36 种子。
+- 每日挑战使用 `D1YYYYMMDD`，北京时间凌晨 4 点切日，固定为经典模式、标准难度、6 个验证器。
 
 ---
 
@@ -338,7 +317,7 @@ const lawMap: Record<number, (code: Code) => boolean> = {
 | 颜色比较 | 89-91 (等于) · 92-97 (大于) · 139-141,144 (小于) |
 | 最值 | 113-118 (唯一最大/小) · 125-130 (并列最大/小) |
 | 升序/降序 | 83-84 · 122-124 · 133-135 |
-| 补充 | 201-204（三个重复数字、三升序，API 不太会生成） |
+| 补充 | 201-204（三个重复数字、三升序，匹配的密码数不足 4 个，不能用于出题） |
 
 ### 2. criteriaCards — 标准卡定义（关联 lawId）
 
@@ -357,33 +336,11 @@ const criteriaCards: CriteriaCard[] = [
 ];
 ```
 
-### 3. API 爬虫
+### 3. 本地出题
 
-```
-GET api.php?uuid=random&s=0
-Headers: Referer: https://turingmachine.info/
-         Origin: https://turingmachine.info
+`newLocalProblem` 选择随机题号，`localProblem` 以题号为种子生成确定的题目。枚举规则时同时维护所有规则的交集和逐一省略各条规则的交集，确保密码唯一且每条规则都不可缺少。基础 PAR 由 `localPar` 根据真实卡组计算。
 
-Response:
-{
-  status: "ok",
-  curDate: "1779658749",     // 时间戳
-  idPartie: 916773,          // 游戏局 ID
-  color: 1,                  // crypt 类型标记（忽略）
-  hash: "E5S H45 ",          // 哈希谜题标识
-  m: "1",                    // 游戏模式: 0=经典, 1=极限, 2=噩梦
-  d: 1,                      // 难度: 1/2/3
-  n: "5",                    // 验证器数量
-  code: 135,                 // 秘密密码（3位数，number 类型）
-  par: 6,                    // 标准杆验证次数
-  ind: [9,3,18,16,15],       // 标准卡 ID 列表
-  law: [47,8,56,132,115],    // law ID 列表
-  crypt: [219,564,424,515,406], // 密文（忽略）
-  fake?: [25,21,2,8,1]       // [极限模式] 假验证器的卡片 ID 列表
-}
-```
-
-注意：`m` 和 `n` 字段类型可能为字符串或数字，解析时统一用 `Number()` 转换。
+开局、搜索、续局和分享链接均无需访问题库服务。历史样本和分析脚本保留在 `analysis/`，不参与浏览器出题。
 
 ---
 
@@ -397,14 +354,7 @@ Response:
 
 ### 搜索谜题
 
-在设置页底部可通过 hash 搜索特定谜题：
-
-```
-请求: GET /api/api.php?uuid=...&h={hash}
-响应: 与随机题目相同的 ApiResponse 格式
-```
-
-hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
+设置页支持本地题号和每日挑战题号。相同题号优先恢复未完成进度。无效题号不会占用存档位。
 
 ---
 
@@ -415,20 +365,20 @@ hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
 | 1 | 建项目结构 + 类型定义 | 无 |
 | 2 | lawMap.ts — 用户描述 law 图片，开发者实现函数 | 无 |
 | 3 | criteriaCards.ts — 用户描述标准卡并关联 lawId | 步骤2 |
-| 4 | machine.ts + apiScraper.ts | 步骤3 |
+| 4 | machine.ts + localPuzzle.ts + localRules.ts | 步骤3 |
 | 5 | Zustand store | 步骤4 |
 | 6 | UI 组件 (CodeInput, VerifierPanel, NoteSheet, GameControls) | 步骤5 |
 | 7 | 页面路由 + 串联 | 步骤6 |
-| 8 | 设置页 (Setup) + 爬虫参数 | 步骤4 |
+| 8 | 设置页 (Setup) + 本地生成参数 | 步骤4 |
 
 ---
 
 ## 关键约定
 
-1. `law` 数组直接指明激活了哪个候选验证函数，**无需消歧算法**
+1. `lawIds` 数组直接指明激活了哪个候选验证函数，**无需消歧算法**
 2. 每张 law 图片对应一个确定的验证函数：`(code: Code) => boolean`
 3. 每张标准卡（criteria card）由多个候选组成，每个候选关联一个 lawId
-4. API 返回的 `ind` 和 `law` 数组等长，一一对应
+4. 生成的 `ind` 和 `lawIds` 数组等长，一一对应
 5. **展示与验证解耦**：`verifiers[]` 只含 `{lawId, fn}`（验证），`displayOrder` 只含卡片 ID（展示），两者通过位置 i 对齐
 6. 颜色与 code 索引映射：`code[0] = ▲(蓝)`, `code[1] = ■(黄)`, `code[2] = ●(紫)`
 7. 每轮最多验证 3 次，每次只测 1 张卡片
@@ -554,7 +504,7 @@ hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
 │  ┌──────────────────────────┐    │
 │  │      提交最终答案          │    │  text-lg font-bold 标题
 │  │                          │    │
-│  │  #B4D N5A       [分享]    │    │  hash + 分享，复用现有逻辑
+│  │  #L1B4000000    [分享]    │    │  hash + 分享，复用现有逻辑
 │  │                          │    │
 │  │  ▲  [1][2][3][4][5]      │    │  CodeInput (hideTitle)
 │  │  ■  [1][2][3][4][5]      │    │  继承当前 proposal 作为初始值
@@ -572,7 +522,7 @@ hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
 │                              │
 │      ✅ 答案正确！             │  text-green-600 text-xl
 │                              │
-│  #B4D N5A           [分享]    │  ← hash + 分享按钮
+│  #L1B4000000        [分享]    │  ← hash + 分享按钮
 │                              │
 │      你找出密码花费了          │
 │      3 轮 7 个问题            │  玩家实际数据
@@ -598,7 +548,7 @@ hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
 │                              │
 │      ❌ 答案错误               │  text-red-600 text-xl
 │                              │
-│  #B4D N5A           [分享]    │  ← hash + 分享按钮
+│  #L1B4000000        [分享]    │  ← hash + 分享按钮
 │                              │
 │      密码不是 ▲3■5●2          │  显示用户提交的密码
 │                              │
@@ -611,7 +561,7 @@ hash 从游戏页面右上角的分享按钮复制（自动去除空格）。
 ┌──────────────────────────────┐
 │      ❌ 答案错误               │
 │                              │
-│  #B4D N5A           [分享]    │  ← hash + 分享按钮
+│  #L1B4000000        [分享]    │  ← hash + 分享按钮
 │                              │
 │      密码不是 ▲3■5●2          │
 │                              │
@@ -659,7 +609,7 @@ interface Problem {
 + par: number;
 }
 
-// src/core/machine.ts: resolveProblem 透传 api.par
+// src/core/localPuzzle.ts 用 localPar(ind) 计算基础 par
 // src/store/gameStore.ts: 新增 par 状态 + partialize + merge 重建
 ```
 

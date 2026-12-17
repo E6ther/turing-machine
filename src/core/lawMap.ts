@@ -128,7 +128,7 @@ registerLaw(142, (c) => c[0] > 4);      // 蓝>4
 registerLaw(143, (c) => c[2] > 4);      // 紫>4
 registerLaw(144, (c) => c[1] < c[0]);   // 黄<蓝
 
-// ─── 补充 law（ID 201+，API 不太会生成） ─────────────────────
+// ─── 补充规则（仅用于完整描述标准卡，命中密码不足 4 个） ─────────────────────
 registerLaw(201, (c) => c.filter(d => d === 1).length === 3); // 三个数字1
 registerLaw(202, (c) => c.filter(d => d === 3).length === 3); // 三个数字3
 registerLaw(203, (c) => c.filter(d => d === 4).length === 3); // 三个数字4

@@ -11,21 +11,10 @@ export interface ActiveVerifier {
   fn: (code: Code) => boolean;
 }
 
-export interface ApiResponse {
-  status: string;
-  curDate: string;
-  idPartie: number;
-  color: number;
-  hash: string;
-  m: number | string;
+export interface GameSettings {
+  m: number;
   d: number;
-  n: number | string;
-  code: number;
-  par: number;
-  ind: number[];
-  law: number[];
-  crypt: number[];
-  fake?: number[];
+  n: number;
 }
 
 export interface Problem {

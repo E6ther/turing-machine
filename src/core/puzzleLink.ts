@@ -1,4 +1,4 @@
-import type { GameSettings } from "./apiScraper";
+import type { GameSettings } from "./types";
 import { parseDailyHash } from "./daily";
 
 export function normalizeHash(hash: string) {
@@ -25,7 +25,7 @@ export function parseLocalHash(hash: string) {
 }
 
 export function isPuzzleHash(hash: string) {
-  return /^[A-I][456][A-Z0-9]{1,8}$/.test(hash) || parseLocalHash(hash) !== null;
+  return parseLocalHash(hash) !== null;
 }
 
 export function gamePath(hash: string) {

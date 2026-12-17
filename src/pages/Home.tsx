@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import decoder from "../assets/decoder.svg";
 import { challengeDate, challengeDay, dailyHash, dailyHashForDate, dailyProgress, nextChallengeAt, parseDailyHash } from "../core/daily";
 import { DIFFICULTIES, MODES } from "../core/constants";
-import { gamePath, normalizeHash, parseLocalHash } from "../core/puzzleLink";
+import { gamePath, normalizeHash } from "../core/puzzleLink";
 import { unfinishedGames, useGameStore } from "../store/gameStore";
 import { GameDialog } from "../components/GameDialog";
 import "./Home.css";
@@ -36,11 +36,10 @@ function ContinueGame() {
             {games.map(game => {
               const hash = normalizeHash(game.hash);
               const day = parseDailyHash(hash);
-              const source = day !== null ? "每日挑战" : parseLocalHash(hash) ? "本地" : "官方";
               return (
                 <button key={hash} onClick={() => navigate(gamePath(hash), { replace: true })}>
                   <span className="resume-title">
-                    <b>{source}</b>
+                    <b>{day !== null ? "每日挑战" : "本地"}</b>
                     {day !== null ? challengeDate(day) : "#" + hash}
                   </span>
                   <span>{MODES[game.mode]} · {DIFFICULTIES[game.difficulty]} · {game.lawIds.length} 个验证器</span>

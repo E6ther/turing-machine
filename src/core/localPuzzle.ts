@@ -1,9 +1,9 @@
-import type { GameSettings } from "./apiScraper";
 import { ALL_CODES } from "./constants";
+import { challengeDay, parseDailyHash } from "./daily";
 import { ALL_MASK, localPar, rulesFor } from "./localRules";
 import { resolveProblem } from "./machine";
-import { LOCAL_SEEDS, localHash, parseLocalHash } from "./puzzleLink";
-import type { Problem } from "./types";
+import { LOCAL_SEEDS, localHash, normalizeHash, parseLocalHash } from "./puzzleLink";
+import type { Code, GameSettings, Problem } from "./types";
 
 // L1 的顺序和随机数序列决定旧分享链接的内容。修改生成规则时需保留此版本。
 const FAMILY_ENDS = [4, 7, 10, 13, 15, 17, 18, 19, 21, 22, 23, 24, 25, 27, 30, 32, 33, 35, 36, 38, 41, 42, 44, 47, 48];
@@ -13,7 +13,7 @@ const cards = Array.from({ length: 48 }, (_, i) => ({
 
 type Draw = (size: number) => number;
 type Choice = { id: number; lawId: number };
-type Solution = { choices: Choice[]; code: number };
+type Solution = { choices: Choice[]; code: Code };
 
 // Mulberry32 + Fisher-Yates，避免随机排序在不同浏览器中产生不同结果。
 function generator(seed: number): Draw {
@@ -70,7 +70,7 @@ function search(d: number, n: number, draw?: Draw) {
         if (without.includes(next)) continue;
         chosen.push({ id, lawId });
         if (unique) {
-          const code = Number(ALL_CODES[next.toString(2).length - 1].join(""));
+          const code = ALL_CODES[next.toString(2).length - 1];
           found.push({ choices: [...chosen], code });
         } else {
           visit(i + 1, next, [...without, live], families | bit, repeated || duplicate);
@@ -86,9 +86,12 @@ function search(d: number, n: number, draw?: Draw) {
 
 let easySixPool: Solution[] | undefined;
 
-export function localProblem(hash: string): Problem {
+export function localProblem(input: string): Problem {
+  const hash = normalizeHash(input);
   const settings = parseLocalHash(hash);
-  if (!settings) throw new Error("本地题号无效");
+  if (!settings) throw new Error("题号格式不正确，请输入本地题号或每日挑战题号。");
+  const day = parseDailyHash(hash);
+  if (day !== null && day > challengeDay()) throw new Error("这期每日挑战尚未开放，北京时间当天凌晨 4 点更新。");
   const { m, d, n, seed } = settings;
   const draw = generator(seed);
   let solution: Solution;
@@ -106,8 +109,8 @@ export function localProblem(hash: string): Problem {
     ? shuffle(cards.slice(0, 25).map(c => c.id).filter(id => !ind.includes(id)), draw).slice(0, n)
     : undefined;
   return resolveProblem({
-    hash, m, d, n, ind, fake, law: choices.map(c => c.lawId),
-    code: solution.code, par: localPar(ind),
+    hash, ind, fake, lawIds: choices.map(c => c.lawId),
+    secretCode: [...solution.code], par: localPar(ind),
   });
 }
 

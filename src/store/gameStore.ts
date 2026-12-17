@@ -3,7 +3,7 @@ import { persist, type PersistStorage } from "zustand/middleware";
 import type { Code, Problem, ActiveVerifier, TestRecord } from "../core/types";
 import { isCode, resolveProblem } from "../core/machine";
 import { normalizeHash } from "../core/puzzleLink";
-import { openProblem } from "../core/puzzleSource";
+import { localProblem } from "../core/localPuzzle";
 
 type Mark = 0 | 1 | 2;
 
@@ -136,11 +136,11 @@ function restoreGame(saved: unknown, current: GameState): GameState {
   let problem: Problem;
   try {
     problem = resolveProblem({
-      hash: p.hash, n: p.lawIds.length, law: p.lawIds, code: Number(p.secretCode.join("")),
-      ind: p.ind ?? [], fake: p.fake, m: p.mode, d: p.difficulty, par: p.par,
+      hash: p.hash, lawIds: p.lawIds, secretCode: p.secretCode,
+      ind: p.ind ?? [], fake: p.fake, par: p.par,
     });
   } catch {
-    // 题目或规则损坏时回到正常入口，由题号链接重新取题。
+    // 单独跳过无效题号或损坏的存档，保留其余进度。
     return current;
   }
 
@@ -368,10 +368,17 @@ export const useGameStore = create<GameState>()(
   ),
 );
 
-// 题号搜索、每日挑战和分享链接都优先恢复本机进度，包括离线的官方题目。
-export async function openGame(hash: string, signal?: AbortSignal) {
-  const store = useGameStore.getState();
-  if (signal?.aborted || store.resumeGame(hash)) return;
-  const problem = await openProblem(hash, signal);
-  if (!signal?.aborted) store.setProblem(problem);
+// 先校验并生成新题，确认切换后才替换存档。续局不需要重新生成。
+export function prepareGame(input: string) {
+  const hash = normalizeHash(input);
+  const games = unfinishedGames(useGameStore.getState());
+  const saved = games.some(game => game.hash === hash);
+  const problem = saved ? null : localProblem(input);
+  return {
+    needsConfirmation: !saved && games.length === SAVE_LIMIT,
+    open() {
+      const store = useGameStore.getState();
+      if (!store.resumeGame(hash)) store.setProblem(problem ?? localProblem(input));
+    },
+  };
 }

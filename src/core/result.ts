@@ -13,7 +13,7 @@ export function summarizeResult(problem: Problem, records: TestRecord[]) {
     rounds.set(record.round, row);
   }
 
-  // 接口给的是基础提问次数，极限和噩梦模式在结算时上调 50%。
+  // 极限和噩梦模式在结算时将基础提问次数上调 50%。
   const questions = problem.mode === 0 ? problem.par : Math.ceil(problem.par * 1.5);
   const machine = { rounds: Math.ceil(questions / 3), questions };
   const player = { rounds: rounds.size, questions: records.length };

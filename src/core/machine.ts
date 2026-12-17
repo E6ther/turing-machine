@@ -1,43 +1,28 @@
-import type { Code, ApiResponse, Problem } from "./types";
+import type { Code, Problem } from "./types";
 import { getLawFn } from "./lawMap";
-import { isPuzzleHash, normalizeHash } from "./puzzleLink";
+import { parseLocalHash } from "./puzzleLink";
 
-type PuzzleData = Pick<ApiResponse, "code" | "hash" | "n" | "m" | "d" | "par" | "ind" | "law" | "fake">;
+type PuzzleData = Pick<Problem, "hash" | "secretCode" | "par" | "ind" | "fake"> & { lawIds: number[] };
 
 export function isCode(value: unknown): value is Code {
   return Array.isArray(value) && value.length === 3 &&
     value.every(d => Number.isInteger(d) && d >= 1 && d <= 5);
 }
 
-export function resolveProblem(api: PuzzleData): Problem {
-  const count = Number(api.n);
-  const mode = Number(api.m);
-  const difficulty = Number(api.d);
+export function resolveProblem({ hash, secretCode, par, ind, fake, lawIds }: PuzzleData): Problem {
+  const settings = typeof hash === "string" && parseLocalHash(hash);
+  if (!settings) throw new Error("题号格式不正确");
+  const { n: count, m: mode, d: difficulty } = settings;
   const validCards = (cards?: number[]) =>
     Array.isArray(cards) && cards.length === count &&
     cards.every(id => Number.isInteger(id) && id >= 1 && id <= 48);
-  // 换题前校验完整题目，避免用残缺的响应覆盖现有进度。
-  if (typeof api.hash !== "string" || !isPuzzleHash(normalizeHash(api.hash)) ||
-      ![4, 5, 6].includes(count) || !Number.isInteger(api.par) || api.par < 0 ||
-      ![0, 1, 2].includes(mode) || ![0, 1, 2].includes(difficulty) ||
-      !Array.isArray(api.law) || api.law.length !== count || !api.law.every(Number.isInteger) ||
-      !validCards(api.ind) || (mode === 1 && !validCards(api.fake))) {
+  if (!isCode(secretCode) || !Number.isInteger(par) || par < 0 ||
+      !Array.isArray(lawIds) || lawIds.length !== count || !lawIds.every(Number.isInteger) ||
+      !validCards(ind) || (mode === 1 && !validCards(fake))) {
     throw new Error("题目数据不完整");
   }
   return {
-    secretCode: parseCode(String(api.code)),
-    verifiers: api.law.map((lawId) => ({ lawId, fn: getLawFn(lawId) })),
-    ind: api.ind,
-    mode,
-    difficulty,
-    fake: api.fake,
-    hash: api.hash,
-    par: api.par,
+    secretCode, ind, mode, difficulty, fake, hash, par,
+    verifiers: lawIds.map(lawId => ({ lawId, fn: getLawFn(lawId) })),
   };
-}
-
-function parseCode(s: string): Code {
-  const digits = s.split("").map(Number);
-  if (!isCode(digits)) throw new Error("题目密码格式无效");
-  return digits;
 }
