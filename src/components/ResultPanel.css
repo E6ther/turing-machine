@@ -170,6 +170,7 @@
   border: 1px solid #b6cfc1;
   border-radius: 13px;
   overflow: hidden;
+  scroll-margin-bottom: min(6rem, 12dvh);
 }
 .answer-details summary {
   display: flex;
@@ -216,6 +217,7 @@
 }
 @media (max-height: 640px) {
   .game-dialog:has(.answer-details) { padding-block: 6px 10px; }
+  .score-grid { max-height: max(120px, 25dvh); }
   .result-panel[data-outcome="reveal"] .result-body { gap: 5px; }
   .answer-details li img { width: 112px; }
   .answer-details summary { padding-block: 6px; }
@@ -233,6 +235,6 @@
   .result-panel header { padding-block: 10px; }
   .machine-face svg { height: 64px; }
   .result-panel h2 { margin-block: 5px; font-size: 1.4rem; }
-  .result-body { gap: 10px; padding-bottom: 16px; }
+  .result-body { gap: 8px; padding-bottom: 12px; }
   .score-pair { padding-block: 6px; }
 }

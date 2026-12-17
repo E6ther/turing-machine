@@ -179,14 +179,12 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
             <p>你的答案 <AnswerDigits code={attempt} /></p>
           </div>
         ) : (
-          <>
-            <div className="revealed-codes">
-              <div>你的答案<AnswerDigits code={attempt} /></div>
-              <div>正确密码<AnswerDigits code={problem.secretCode} /></div>
-            </div>
-            <AnswerDetails problem={problem} />
-          </>
+          <div className="revealed-codes">
+            <div>你的答案<AnswerDigits code={attempt} /></div>
+            <div>正确密码<AnswerDigits code={problem.secretCode} /></div>
+          </div>
         )}
+        {!retry && <AnswerDetails problem={problem} initiallyOpen={view === "answer-revealed"} />}
         {retry && <p className="reveal-note">查看答案将结束本局。</p>}
         <div className="answer-actions">
           {retry ? (

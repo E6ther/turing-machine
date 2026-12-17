@@ -1,12 +1,13 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEventHandler, type ReactNode } from "react";
 
 interface GameDialogProps {
   label: string;
   onDismiss?: () => void;
+  onKeyDown?: KeyboardEventHandler<HTMLDialogElement>;
   children: ReactNode;
 }
 
-export function GameDialog({ label, onDismiss, children }: GameDialogProps) {
+export function GameDialog({ label, onDismiss, onKeyDown, children }: GameDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -20,6 +21,7 @@ export function GameDialog({ label, onDismiss, children }: GameDialogProps) {
       ref={ref}
       className="game-dialog"
       aria-label={label}
+      onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         onDismiss?.();

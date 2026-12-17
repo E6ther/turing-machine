@@ -45,7 +45,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   const results = verifiers.map((_, i) => round.find(record => record.cardIndex === i)?.result);
   const playing = phase === "playing";
   const canSelect = playing && gamePhase === "verifier-select" && round.length < 3;
-  const history = <TestHistory records={records} totalCards={verifiers.length} />;
+  const history = <TestHistory records={records} totalCards={verifiers.length} currentRound={currentRound} />;
 
   function goHome() {
     navigate("/", { replace: true });
@@ -79,7 +79,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         <aside className="side-history">{history}</aside>
         <div className="play-area">
           <VerifierPanel
-            displayOrder={displayOrder} results={results} selected={playing ? selected : null}
+            displayOrder={displayOrder} hiddenMapping={mode === 2} results={results} selected={playing ? selected : null}
             canSelect={canSelect} onSelect={selectVerifier}
           />
           <NotesTools onOpen={setNotes} />
@@ -88,7 +88,8 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
               results={results}
               questionCount={round.length}
               onSubmitAnswer={() => {
-                setSubmitCode(useGameStore.getState().proposal);
+                const { lastAttempt, proposal } = useGameStore.getState();
+                setSubmitCode(lastAttempt ?? proposal);
                 setSubmitView("input");
               }}
             />

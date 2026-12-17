@@ -48,7 +48,7 @@ export function GameConsole({ results, questionCount, onSubmitAnswer, proposal, 
   const status = waitingForNotes
     ? (guide.verifier === "marks" ? "请先标记数字" : "请先查看记录")
     : guide?.verifier === null ? "提问完成"
-    : `${full ? "本轮已满" : "选择验证器"} ${questionCount}/3`;
+    : `本轮已问 ${questionCount}/3`;
 
   return (
     <section className="console-panel" aria-label="本轮操作">
@@ -84,14 +84,14 @@ export function GameConsole({ results, questionCount, onSubmitAnswer, proposal, 
             <button className={full && !waitingForNotes ? "key primary" : "key"}
               disabled={waitingForNotes || (!!guide && questionCount > 0 && !full)}
               onClick={questionCount ? nextRound : back}>
-              {questionCount ? "下一轮" : "返回"}
+              {questionCount ? "下一轮" : "修改密码"}
             </button>
             <button className="key test" disabled={full || selected === null} onClick={testVerifier}>
               测试{selected !== null && ` ${LETTERS[selected]}`}
             </button>
           </>
         ) : (
-          <button className="key primary" disabled={!ready} onClick={confirmCode}>验证密码</button>
+          <button className="key primary" disabled={!ready} onClick={confirmCode}>锁定密码</button>
         )}
         <button className="key submit" disabled={!!guide && guide.verifier !== null} onClick={onSubmitAnswer}>提交答案</button>
       </div>

@@ -6,14 +6,24 @@ import { ColorShape } from "./ColorShape";
 interface TestHistoryProps {
   records: TestRecord[];
   totalCards: number;
+  currentRound: number;
   children?: ReactNode;
 }
 
-export function TestHistory({ records, totalCards, children }: TestHistoryProps) {
+export function TestHistory({ records, totalCards, currentRound, children }: TestHistoryProps) {
   const scroll = useRef<HTMLDivElement>(null);
+  const latest = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     const box = scroll.current;
-    if (box) box.scrollTop = box.scrollHeight;
+    const row = latest.current;
+    if (!box || !row) return;
+    // 弹窗打开前没有尺寸。显示或调整大小后，定位到最后一条记录，忽略占位行。
+    const revealLatest = () => {
+      box.scrollTop += row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+    };
+    const observer = new ResizeObserver(revealLatest);
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [records.length]);
 
   const rounds = new Map<number, TestRecord[]>();
@@ -49,7 +59,8 @@ export function TestHistory({ records, totalCards, children }: TestHistoryProps)
             {Array.from({ length: Math.max(8, rows.length) }, (_, i) => {
               const row = rows[i];
               return (
-                <tr key={i} aria-hidden={!row}>
+                <tr key={i} ref={i === rows.length - 1 ? latest : null}
+                  aria-current={row?.[0].round === currentRound ? "step" : undefined} aria-hidden={!row}>
                   <th scope="row">{row?.[0].round}</th>
                   {SHAPE_NAMES.map((name, col) => (
                     <td key={name}>{row && <b>{row[0].proposal[col]}</b>}</td>

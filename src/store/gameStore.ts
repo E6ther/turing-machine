@@ -12,6 +12,7 @@ interface GameState {
   displayOrder: number[][];
   records: TestRecord[];
   proposal: Code;
+  lastAttempt: Code | null;
   phase: "idle" | "playing" | "solved" | "failed";
   gamePhase: "code-input" | "verifier-select";
   confirmedCode: Code | null;
@@ -56,6 +57,7 @@ interface SavedGame {
   gamePhase: "code-input" | "verifier-select";
   confirmedCode: Code | null;
   proposal: Code;
+  lastAttempt?: Code | null;
   selectedVerifierIndex: number | null;
   currentRound: number;
   mode: number;
@@ -82,6 +84,7 @@ function snapshot(state: GameState): SavedGame {
     gamePhase: state.gamePhase,
     confirmedCode: state.confirmedCode,
     proposal: state.proposal,
+    lastAttempt: state.lastAttempt,
     selectedVerifierIndex: state.selectedVerifierIndex,
     currentRound: state.currentRound,
     mode: state.mode,
@@ -177,6 +180,7 @@ function restoreGame(saved: unknown, current: GameState): GameState {
     gamePhase: confirmed ? "verifier-select" : "code-input",
     confirmedCode: confirmed,
     proposal: confirmed ?? (isCode(p.proposal) ? p.proposal : [1, 1, 1]),
+    lastAttempt: isCode(p.lastAttempt) ? p.lastAttempt : null,
     selectedVerifierIndex: selectable ? selected : null,
     mode: problem.mode,
     hash: problem.hash,
@@ -210,6 +214,7 @@ function emptyGame() {
     displayOrder: [],
     records: [],
     proposal: [1, 1, 1] as Code,
+    lastAttempt: null,
     phase: "idle" as const,
     gamePhase: "code-input" as const,
     confirmedCode: null,
@@ -235,6 +240,7 @@ export const useGameStore = create<GameState>()(
         displayOrder: buildDisplayOrder(p.ind, p.mode, p.fake),
         records: [],
         proposal: [1, 1, 1],
+        lastAttempt: null,
         phase: "playing",
         gamePhase: "code-input",
         confirmedCode: null,
@@ -310,12 +316,14 @@ export const useGameStore = create<GameState>()(
 
       submitFinalAnswer: (code) => {
         const { phase, problem } = get();
-        if (phase !== "playing" || !problem) return false;
-        return (
+        if (phase !== "playing" || !problem || !isCode(code)) return false;
+        const correct = (
           code[0] === problem.secretCode[0] &&
           code[1] === problem.secretCode[1] &&
           code[2] === problem.secretCode[2]
         );
+        if (!correct) set({ lastAttempt: code });
+        return correct;
       },
 
       backToCodeInput: () => {

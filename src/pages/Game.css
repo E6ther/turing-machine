@@ -309,6 +309,7 @@ html:has(.game) { overflow-y: auto; }
 }
 .history thead span { display: inline-block; vertical-align: middle; }
 .history tbody th { color: #59776c; font-size: .8rem; }
+.history tr[aria-current="step"] { background: #dcf7e7; }
 .history tr > :nth-child(4) { border-right: 1px solid var(--line); }
 .history b { display: inline-block; width: 1.35em; border-radius: 5px; }
 .history td:nth-child(n+5) { font-weight: 900; font-size: 1.05rem; }
@@ -385,8 +386,35 @@ html:has(.game) { overflow-y: auto; }
 .game-dialog .history { width: min(365px, 100vw - 24px); padding-inline: 9px; }
 .game-dialog .markers { width: min(245px, 100vw - 24px); }
 .card-preview { border-radius: 16px; overflow: hidden; background: var(--ink); }
-.card-preview img { width: min(700px, 90vw, 120dvh); }
-.card-preview figcaption { color: white; text-align: center; padding: .5rem; font-weight: bold; }
+.card-preview img {
+  width: min(700px, 90vw, (100dvh - 92px) * 1.54);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.card-preview figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  padding: 5px 8px;
+  font-weight: bold;
+}
+.card-preview small {
+  margin-left: .75rem;
+  color: #bbefd4;
+  font-variant-numeric: tabular-nums;
+}
+.card-preview button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #ffffff18;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.card-preview button:hover { background: #ffffff30; }
+.card-preview button:focus-visible { outline: 2px solid #ffce56; outline-offset: -2px; }
 .answer-sheet {
   display: grid;
   gap: 16px;

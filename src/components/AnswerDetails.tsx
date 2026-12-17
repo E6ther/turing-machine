@@ -24,14 +24,18 @@ function RuleImage({ cardId, lawId }: { cardId: number; lawId: number }) {
       alt={text}
       width="300"
       height="122"
+      loading="lazy"
       onError={() => setFailed(true)}
     />
   );
 }
 
-export function AnswerDetails({ problem }: { problem: Problem }) {
+export function AnswerDetails({ problem, initiallyOpen }: { problem: Problem; initiallyOpen: boolean }) {
   return (
-    <details className="answer-details" open>
+    <details className="answer-details" open={initiallyOpen} onToggle={event => {
+      const details = event.currentTarget;
+      if (details.open && !initiallyOpen) details.scrollIntoView({ block: "nearest" });
+    }}>
       <summary>
         答案解析
         <span className="details-toggle">

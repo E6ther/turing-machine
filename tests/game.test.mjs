@@ -36,6 +36,8 @@ const { useGameStore: store, unfinishedGames, prepareGame } = await vite.ssrLoad
 const openGame = hash => prepareGame(hash).open();
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
 const { GameConsole } = await vite.ssrLoadModule("/src/components/GameControls.tsx");
+const { TestHistory } = await vite.ssrLoadModule("/src/components/TestHistory.tsx");
+const { VerifierPanel } = await vite.ssrLoadModule("/src/components/VerifierPanel.tsx");
 const { MarkerBoard } = await vite.ssrLoadModule("/src/components/MarkersBox.tsx");
 const { Setup } = await vite.ssrLoadModule("/src/pages/Setup.tsx");
 const problem = localProblem("L1E600000000");
@@ -113,6 +115,40 @@ test("规则页例题的四张卡、两轮反馈和唯一解与教学步骤一�
   checkSolution(puzzle);
 });
 
+test("噩梦模式的卡面只显示编号，经典和极限仍可按字母选中卡组", () => {
+  const render = (hiddenMapping, displayOrder) => renderToStaticMarkup(createElement(VerifierPanel, {
+    displayOrder, hiddenMapping, results: [false, undefined], selected: 1, canSelect: true,
+  }));
+  const hidden = render(true, [[18], [41]]);
+  assert.match(hidden, /18 号卡/);
+  assert.match(hidden, /41 号卡/);
+  assert.doesNotMatch(hidden, /放大 [AB]|data-selected="true"|data-result=|aria-pressed|已选中|通过/);
+  for (const cards of [[[41], [18]], [[1, 41], [2, 18]]]) {
+    const visible = render(false, cards);
+    assert.match(visible, /放大 A 的第 41 号卡/);
+    assert.match(visible, /未通过/);
+    assert.match(visible, /已选中/);
+  }
+});
+
+test("历史记录至少保留八行，只突出已提问的当前轮", () => {
+  function history(count, currentRound) {
+    const records = Array.from({ length: count }, (_, i) => ({
+      round: i + 1, proposal: [1, 2, 3], cardIndex: 0, result: true,
+    }));
+    const html = renderToStaticMarkup(createElement(TestHistory, { records, totalCards: 4, currentRound }));
+    return html.split("<tbody>")[1].split("</tbody>")[0];
+  }
+  assert.equal(history(0, 1).match(/aria-hidden="true"/g).length, 8);
+  assert.doesNotMatch(history(1, 2), /aria-current/);
+  for (const n of [1, 8, 12]) {
+    const html = history(n, n);
+    assert.equal(html.match(/<tr/g).length, Math.max(8, n));
+    assert.equal(html.match(/aria-current="step"/g).length, 1);
+    assert.match(html, new RegExp(`aria-current="step"[^>]*><th scope="row">${n}</th>`));
+  }
+});
+
 test("只有引导试玩限制选数、提问和提交，正式游戏不受影响", () => {
   const target = [5,3,5];
   const guide = { target, verifier: 0 };
@@ -125,8 +161,8 @@ test("只有引导试玩限制选数、提问和提交，正式游戏不受影�
       .filter(([,attrs]) => !attrs.includes("disabled")).map(([, ,label]) => label);
   }
   assert.deepEqual(enabled({guide,proposal:[5,3,0]}), ["5","3","5"]);
-  assert.deepEqual(enabled({guide}), ["5","3","5","验证密码"]);
-  assert.deepEqual(enabled({guide,confirmed:target}), ["A","返回"]);
+  assert.deepEqual(enabled({guide}), ["5","3","5","锁定密码"]);
+  assert.deepEqual(enabled({guide,confirmed:target}), ["A","修改密码"]);
   assert.deepEqual(enabled({guide:{target,verifier:"marks"},confirmed:target,questionCount:1}), []);
   assert.deepEqual(enabled({guide:{target,verifier:1},confirmed:target,questionCount:1}), ["B"]);
   assert.deepEqual(enabled({guide:{target,verifier:"history"},confirmed:target,questionCount:2}), []);
@@ -136,7 +172,7 @@ test("只有引导试玩限制选数、提问和提交，正式游戏不受影�
   assert.deepEqual(enabled({guide:{target:[2,5,4],verifier:"history"},confirmed:[2,5,4],questionCount:1}), []);
   assert.deepEqual(enabled({guide:{target:[2,5,4],verifier:null},confirmed:[2,5,4],questionCount:1}), ["提交答案"]);
   assert.equal(enabled({}).length, 17);
-  assert.deepEqual(enabled({confirmed:target}), ["A","B","C","D","返回","提交答案"]);
+  assert.deepEqual(enabled({confirmed:target}), ["A","B","C","D","修改密码","提交答案"]);
 });
 
 test("本地 27 种配置均为唯一解且无冗余，切换模式保留真实题目", () => {
@@ -208,9 +244,9 @@ test("简单六卡随机开局避开颜色互换的近期卡组，指定题号�
   storage.delete(recent);
 });
 
-test("查看答案后才展示真实规则，字母顺序不受干扰卡或排序影响", () => {
-  const render = (view, puzzle) => renderToStaticMarkup(createElement(ResultPanel, {
-    view, problem: puzzle, records: [], attempt: [1, 1, 1],
+test("答对后解析默认收起，主动查看答案时展开，答错后继续推理不泄露规则", () => {
+  const render = (view, puzzle, records = []) => renderToStaticMarkup(createElement(ResultPanel, {
+    view, problem: puzzle, records, attempt: [1, 1, 1],
   }));
   const retry = render("incorrect", problem);
   assert.match(retry, /回答有误/);
@@ -218,6 +254,14 @@ test("查看答案后才展示真实规则，字母顺序不受干扰卡或排�
   assert.doesNotMatch(retry, /答案解析|正确密码|images\/laws/);
   assert.equal(retry.match(/class="confirmed-code"/g)?.length, 1);
   for (const mode of [0, 1, 2]) {
+    const puzzle = localProblem(localHash({m: mode, d: 1, n: 6}, 17));
+    const longGame = Array.from({length: 20}, (_, i) => ({round: i + 1, cardIndex: 0, result: true}));
+    for (const records of [[], longGame]) {
+      const correct = render("correct", puzzle, records);
+      assert.match(correct, /<details class="answer-details">/);
+      assert.match(correct, /分享战绩/);
+      assert.deepEqual([...correct.matchAll(/<small>(\d+) 号卡/g)].map(m => +m[1]), puzzle.ind);
+    }
     const html = render("answer-revealed", { ...problem, mode });
     assert.equal(html.match(/class="confirmed-code"/g)?.length, 2);
     assert.match(html, /<details[^>]* open/);
@@ -612,6 +656,22 @@ test("删除满档中的一局后可直接开新题，删除暂停局不会清�
   assert.deepEqual(savedIds(), [ids[4],ids[3],ids[1]]);
   assert.equal(state().phase, "solved");
   assert.equal(state().hash, "L1B400000003");
+  state().clearState();
+});
+
+test("上次答错的数字按局保存，续局能恢复且不会改变测试密码", async () => {
+  state().clearState();
+  state().setProblem(problem);
+  state().setProposal([2, 3, 4]);
+  const [a,b,c] = problem.secretCode;
+  const attempt = [a%5+1,b,c];
+  assert.equal(state().submitFinalAnswer(attempt), false);
+  openGame("L1A400000001");
+  assert.equal(state().lastAttempt, null);
+  await restore(storage.get(key));
+  openGame(problem.hash);
+  assert.deepEqual(state().lastAttempt, attempt);
+  assert.deepEqual(state().proposal, [2, 3, 4]);
   state().clearState();
 });
 

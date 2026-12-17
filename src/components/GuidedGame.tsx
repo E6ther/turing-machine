@@ -93,7 +93,7 @@ function ReadCards({ onStart }: { onStart: () => void }) {
   return (
     <div className="lesson-intro">
       <h3>先看四张标准卡</h3>
-      <p>点击卡面可以放大查看。<br />用两轮提问，找出四个隐藏条件。</p>
+      <p>点卡面放大，滑动或点箭头切换。<br />用两轮提问，找出四个隐藏条件。</p>
       <ol className="lesson-clues">
         {questions.map(({ topic }, i) => <li key={LETTERS[i]}><b>{LETTERS[i]}</b>{topic}</li>)}
       </ol>
@@ -123,7 +123,7 @@ function Guide({ round, proposal, locked, selected, current, verifier, showTip, 
     return <>
       <h3>选择测试密码 <Digits code={target} /></h3>
       <p>
-        {ready ? <>点「验证密码」锁定这组数字。<br />{round === 1 ? "这一轮依次测试 A、B、C。" : "这一轮只需测试 D。"}</>
+        {ready ? <>选好了，点击「锁定密码」。<br />{round === 1 ? "这一轮依次测试 A、B、C。" : "这一轮只需测试 D。"}</>
           : round === 1 ? <>
             {circle}选 5，用奇数测试 A。<br />
             {triangle}也选 5，测试 B 的「两端相等」。<br />
@@ -245,7 +245,7 @@ function PracticeBoard({ restart }: { restart: () => void }) {
       </div>
       {dialog === "history" && (
         <GameDialog label="试玩记录" onDismiss={closeNotes}>
-          <TestHistory records={records} totalCards={puzzle.ind.length}>
+          <TestHistory records={records} totalCards={puzzle.ind.length} currentRound={round}>
             <p>每行是一轮，图形下方是测试密码。<br />字母下方是验证器的回答。</p>
             <p className="lesson-legend"><strong className="pass">✓ 通过</strong><strong className="fail">✕ 未通过</strong></p>
             <p className="lesson-tip"><HistoryHint count={records.length} /></p>
