@@ -17,6 +17,8 @@ type Solution = { choices: Choice[]; code: Code };
 
 // Mulberry32 + Fisher-Yates，避免随机排序在不同浏览器中产生不同结果。
 function generator(seed: number): Draw {
+  // 八位 base36 种子可能超过 32 位，先混入高位，避免被位运算直接截掉。
+  seed ^= Math.imul(Math.floor(seed / 2 ** 32), 0x9e3779b1);
   return size => {
     seed = (seed + 0x6d2b79f5) | 0;
     let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);

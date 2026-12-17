@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { normalizeHash, puzzleLink } from "../core/puzzleLink";
+import { PuzzleNumber } from "./PuzzleNumber";
 
-type ShareProps = { hash: string; showNumber?: boolean } | { score: string };
+type ShareProps = { hash: string; showNumber?: boolean; label?: string } | { score: string };
 
 export function ShareButton(props: ShareProps) {
   const [copied, setCopied] = useState(false);
@@ -31,8 +32,9 @@ export function ShareButton(props: ShareProps) {
   }
 
   return (
-    <button className={showNumber ? "puzzle-number" : "share-key"} onClick={copy} aria-live="polite" title={action}>
-      {showNumber && (copied ? "已复制题号" : "#" + props.hash.trim())}
+    <button className={showNumber ? "puzzle-number" : "share-key"} onClick={copy} aria-live="polite"
+      title={showNumber && props.label ? `${action} #${props.hash}` : action}>
+      {showNumber && (copied ? "已复制题号" : props.label ?? <PuzzleNumber hash={props.hash} />)}
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {showNumber ? (
           <>

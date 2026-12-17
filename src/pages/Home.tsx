@@ -6,6 +6,7 @@ import { DIFFICULTIES, MODES } from "../core/constants";
 import { gamePath, normalizeHash } from "../core/puzzleLink";
 import { unfinishedGames, useGameStore } from "../store/gameStore";
 import { GameDialog } from "../components/GameDialog";
+import { PuzzleNumber } from "../components/PuzzleNumber";
 import "./Home.css";
 
 function today() {
@@ -40,7 +41,7 @@ function ContinueGame() {
                 <button key={hash} onClick={() => navigate(gamePath(hash), { replace: true })}>
                   <span className="resume-title">
                     <b>{day !== null ? "每日挑战" : "本地"}</b>
-                    {day !== null ? challengeDate(day) : "#" + hash}
+                    {day !== null ? challengeDate(day) : <PuzzleNumber hash={hash} />}
                   </span>
                   <span>{MODES[game.mode]} · {DIFFICULTIES[game.difficulty]} · {game.lawIds.length} 个验证器</span>
                   <strong>第 {game.currentRound} 轮 · 已问 {game.records.length} 次</strong>

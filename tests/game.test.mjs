@@ -26,12 +26,13 @@ const { challengeDay, challengeDate, dailyHash, parseDailyHash, nextChallengeAt,
   await vite.ssrLoadModule("/src/core/daily.ts");
 const { summarizeResult, shareResult } = await vite.ssrLoadModule("/src/core/result.ts");
 const { localHash, gamePath, puzzleLink, isPuzzleHash } = await vite.ssrLoadModule("/src/core/puzzleLink.ts");
+const { PuzzleNumber } = await vite.ssrLoadModule("/src/components/PuzzleNumber.tsx");
 const { localProblem, newLocalProblem } = await vite.ssrLoadModule("/src/core/localPuzzle.ts");
 const { localPar } = await vite.ssrLoadModule("/src/core/localRules.ts");
 const { useGameStore: store, unfinishedGames, prepareGame } = await vite.ssrLoadModule("/src/store/gameStore.ts");
 const openGame = hash => prepareGame(hash).open();
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
-const problem = localProblem("L1E6000000");
+const problem = localProblem("L1E600000000");
 
 function snapshot(p) {
   return { ...p, verifiers: p.verifiers.map(v => v.lawId) };
@@ -104,12 +105,12 @@ test("简单六卡随机开局避开颜色互换的近期卡组，指定题号�
   storage.delete(recent);
   // 种子 0 和 174 对应颜色互换的卡组，种子 1 使用另一组卡片。
   const seeds = [0,174,1];
-  t.mock.method(Math,"random",() => (seeds.shift() + 0.5) / 36 ** 6);
+  t.mock.method(Math,"random",() => (seeds.shift() + 0.5) / 36 ** 8);
   const settings = {m:0,d:0,n:6};
   const first = newLocalProblem(settings);
-  assert.equal(first.hash,"L1A6000000");
+  assert.equal(first.hash,"L1A600000000");
   assert.deepEqual(first.ind,[10,9,15,16,6,2]);
-  assert.equal(newLocalProblem(settings).hash,"L1A6000001");
+  assert.equal(newLocalProblem(settings).hash,"L1A600000001");
   const history = storage.get(recent);
   assert.deepEqual(localProblem(localHash(settings,174)).ind,[7,10,9,3,16,15]);
   assert.equal(storage.get(recent),history);
@@ -181,6 +182,18 @@ async function restore(raw) {
   await store.persist.rehydrate();
 }
 
+test("游戏标题分三段显示，题号文本不含空格且可直接搜索", () => {
+  for (const hash of ["D1B620240229", "L1B6000C29NL", "L1I6ZZZZZZZZ"]) {
+    const html = renderToStaticMarkup(createElement(PuzzleNumber, { hash }));
+    const title = html.replace(/<[^>]+>/g, "");
+    assert.equal(title, "#" + hash);
+    assert.deepEqual([...html.matchAll(/>([^<]+)</g)].map(m => m[1]),
+      ["#" + hash.slice(0, 2), hash.slice(2, 4), hash.slice(4)]);
+    assert.equal(localProblem(title).hash, hash);
+    assert.equal(gamePath(title), "/game?h=" + hash);
+  }
+});
+
 test("每日挑战按北京时间 04:00 切换，跨年和闰日不受浏览器时区影响", () => {
   for (const [boundary, previous, current] of [
     ["2026-12-17T04:00:00+08:00", "2026-12-16", "2026-12-17"],
@@ -194,7 +207,11 @@ test("每日挑战按北京时间 04:00 切换，跨年和闰日不受浏览器�
     assert.equal(challengeDate(challengeDay(time)), current);
     assert.equal(challengeDay(time), challengeDay(time + 86_399_999));
   }
-  for (const bad of ["D120260229", "D120261300", "D120260431", "D12026011", "D220261217"]) {
+  assert.equal(dailyHash(parseDailyHash("D1B620240229")), "D1B620240229");
+  for (const bad of [
+    "D120261217", "D1B620261300", "D2B620261217",
+    "D1B620260229", "D1B620260431", "D1B62026121", "D1B720261217", "D1J620261217",
+  ]) {
     assert.equal(isPuzzleHash(bad), false);
   }
   assert(!isPuzzleHash("D4ABC123"));
@@ -211,42 +228,83 @@ test("每日挑战全周使用经典标准六卡，跨日后存档、分享和�
     assert.equal(parseDailyHash(id), day - i);
     assert.deepEqual([p.mode, p.difficulty, p.ind.length], [0, 1, 6]);
     assert.deepEqual(snapshot(p), {
-      ...snapshot(localProblem(localHash({m:0,d:1,n:6},day-i))), hash:id,
+      ...snapshot(localProblem(localHash({m:0,d:1,n:6},20261216-i))), hash:id,
     });
     checkSolution(p);
   }
   assert.throws(() => localProblem(dailyHash(day + 1)), /尚未开放/);
-  const p = localProblem("#d1 20261216");
+  const p = localProblem("#d1 b6 20261216");
   state().setProblem(p);
   state().confirmCode();
   state().selectVerifier(1);
   state().testVerifier();
   clock.mock.mockImplementation(() => time + 1);
-  assert.equal(dailyHash(challengeDay()), "D120261217");
+  assert.equal(dailyHash(challengeDay()), "D1B620261217");
   await restore(storage.get(key));
   assert.deepEqual(snapshot(state().problem), snapshot(p));
   assert.equal(state().records.length, 1);
   window.location = {origin:"https://example.org"};
   const text = shareResult(p, summarizeResult(p, state().records));
   assert.match(text, /每日挑战 · 2026-12-16/);
-  assert(text.endsWith("https://example.org/?h=D120261216"));
+  assert(text.endsWith("https://example.org/?h=D1B620261216"));
   const link = new URL(text.split("\n").at(-1));
   assert.deepEqual(snapshot(localProblem(link.searchParams.get("h"))), snapshot(p));
-  assert.equal(localProblem(dailyHash(challengeDay())).hash,"D120261217");
+  assert.equal(localProblem(dailyHash(challengeDay())).hash,"D1B620261217");
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-test("每日完成状态按题目日期去重，隔天保留连续记录，错过一天后重新计算", () => {
+test("每日题与普通题共用配置编码，完整日期作为十进制种子", t => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-17T04:00:00+08:00"));
+  assert.equal(localHash({m:0,d:1,n:6},20261217), "L1B6000C29NL");
+  for (const config of ["B6", "A4", "F5", "I6"]) {
+    const hash = "D1" + config + "20261217";
+    const p = localProblem(hash);
+    assert.deepEqual(snapshot(p), { ...snapshot(localProblem("L1" + config + "000C29NL")), hash });
+    checkSolution(p);
+  }
+  const p = localProblem("D1B620261217");
+  const html = renderToStaticMarkup(createElement(ResultPanel, {
+    view: "correct", problem: p, records: [], attempt: p.secretCode,
+  }));
+  assert.match(html, /每日挑战 · 2026-12-17/);
+  assert.match(html, /经典 · 标准 · 6 个验证器/);
+  assert.match(html, /复制题号 #D1B620261217/);
+});
+
+test("普通题号使用全部八位 base36 种子，高于 32 位的部分也影响出题", t => {
+  const settings = {m:0,d:1,n:6};
+  const max = 36 ** 8 - 1;
+  t.mock.method(Math, "random", () => (max + 0.5) / 36 ** 8);
+  const p = newLocalProblem(settings);
+  assert.equal(p.hash, "L1B6ZZZZZZZZ");
+  assert.deepEqual(snapshot(localProblem(p.hash)), snapshot(p));
+  assert.notDeepEqual(p.ind, localProblem(localHash(settings, max - 2 ** 32)).ind);
+  assert.throws(() => localHash(settings, max + 1));
+});
+
+test("同日不同题号分别记录完成状态，连续天数按日期去重", () => {
+  const solvedKey = "turing-machine-daily-solved";
+  const day = parseDailyHash("D1B620240229");
+  storage.set(solvedKey, JSON.stringify(["D1B620240228",null,"bad"]));
+  assert.deepEqual(dailyProgress(day), {solved:false,streak:1});
+  completeDaily("D1F520240229");
+  assert.deepEqual(dailyProgress(day), {solved:false,streak:2});
+  completeDaily(dailyHash(day));
+  assert.deepEqual(dailyProgress(day), {solved:true,streak:2});
+  assert.deepEqual(JSON.parse(storage.get(solvedKey)), ["D1B620240228","D1F520240229","D1B620240229"]);
+});
+
+test("每日完成状态按题号去重，隔天保留连续记录，错过一天后重新计算", () => {
   storage.clear();
   const day = challengeDay();
   assert.deepEqual(dailyProgress(day), {solved:false,streak:0});
-  completeDaily(day - 1);
+  completeDaily(dailyHash(day - 1));
   assert.deepEqual(dailyProgress(day), {solved:false,streak:1});
-  completeDaily(day);
-  completeDaily(day);
+  completeDaily(dailyHash(day));
+  completeDaily(dailyHash(day));
   assert.deepEqual(dailyProgress(day), {solved:true,streak:2});
   assert.deepEqual(dailyProgress(day + 2), {solved:false,streak:0});
-  completeDaily(day + 2);
+  completeDaily(dailyHash(day + 2));
   assert.deepEqual(dailyProgress(day + 2), {solved:true,streak:1});
   storage.clear();
 });
@@ -254,14 +312,15 @@ test("每日完成状态按题目日期去重，隔天保留连续记录，错�
 test("L1 题号、链接、战绩和存档跨设备还原，不访问取题接口", async t => {
   const fetch = t.mock.method(globalThis,"fetch",() => {throw Error("offline");});
   window.location = {origin:"https://example.org"};
-  const p = localProblem(" #l1f6 abc123 ");
+  const p = localProblem(" #l1 f6 00abc123 ");
   assert.deepEqual(snapshot(p),{
-    hash:"L1F6ABC123",mode:1,difficulty:2,ind:[42,21,26,6,36,33],
+    hash:"L1F600ABC123",mode:1,difficulty:2,ind:[42,21,26,6,36,33],
     verifiers:[115,81,25,38,57,37],secretCode:[1,3,5],par:9,fake:[11,2,24,22,19,15],
   });
   const link = puzzleLink(p.hash);
-  assert.equal(link,"https://example.org/?h=L1F6ABC123");
-  assert.equal(gamePath(p.hash),"/game?h=L1F6ABC123");
+  assert.equal(link,"https://example.org/?h=L1F600ABC123");
+  assert.equal(gamePath(p.hash),"/game?h=L1F600ABC123");
+  assert(shareResult(p,summarizeResult(p,[])).includes("#L1F600ABC123"));
   assert(shareResult(p,summarizeResult(p,[])).endsWith(link));
   state().setProblem(p);
   state().confirmCode();
@@ -274,7 +333,7 @@ test("L1 题号、链接、战绩和存档跨设备还原，不访问取题接�
   assert.deepEqual(snapshot(localProblem(fresh.hash)),snapshot(fresh));
   storage.clear();
   assert.deepEqual(snapshot(localProblem(new URL(link).searchParams.get("h"))),snapshot(p));
-  for (const bad of ["L2F6ABC123","L1A3000000","L1A4000","L1F6ABC12!","L1A40000000"]) {
+  for (const bad of ["L2F600ABC123","L1A300000000","L1A4000","L1F600ABC12!","L1A40000000","L1A4000000000","L1F6ABC123"]) {
     assert(!isPuzzleHash(bad));
     assert.throws(() => localProblem(bad));
   }
@@ -284,10 +343,10 @@ test("L1 题号、链接、战绩和存档跨设备还原，不访问取题接�
 test("旧题号和无效输入不会请求网络或占用进度", t => {
   state().clearState();
   const fetch = t.mock.method(globalThis, "fetch", () => { throw Error("offline"); });
-  openGame("L1B4000001");
+  openGame("L1B400000001");
   state().cycleMarker(0,3);
   const before = storage.get(key);
-  for (const hash of ["#B4B QDB", "E632K5C", "D4ABC123", "A4FAIL", "##L1B4000002", "invalid"]) {
+  for (const hash of ["#B4B QDB", "E632K5C", "D4ABC123", "A4FAIL", "##L1B400000002", "invalid"]) {
     assert(!isPuzzleHash(hash));
     assert.throws(() => openGame(hash), /题号格式不正确/);
   }
@@ -333,15 +392,15 @@ test("本地和每日挑战按最近游玩顺序保留，离线续局恢复完�
   state().testVerifier();
   state().selectVerifier(2);
   const original = snapshot(state().problem);
-  openGame("L1I6000001");
+  openGame("L1I600000001");
   state().nextRound();
   state().setProposal([5,3,1]);
   state().cycleMarker(0,5);
   openGame(daily);
   await restore(storage.get(key));
-  assert.deepEqual(savedIds(), [daily,"L1I6000001",problem.hash]);
-  openGame(" #l1e6 000000 ");
-  assert.deepEqual(savedIds(), [problem.hash,daily,"L1I6000001"]);
+  assert.deepEqual(savedIds(), [daily,"L1I600000001",problem.hash]);
+  openGame(" #l1 e6 00000000 ");
+  assert.deepEqual(savedIds(), [problem.hash,daily,"L1I600000001"]);
   assert.deepEqual(snapshot(state().problem), original);
   assert.deepEqual(state().confirmedCode, [3,2,4]);
   assert.equal(state().gamePhase, "verifier-select");
@@ -351,7 +410,7 @@ test("本地和每日挑战按最近游玩顺序保留，离线续局恢复完�
   assert.deepEqual(state().markers, {"1-4":2});
   openGame(problem.hash);
   assert.equal(state().records.length, 1);
-  openGame("L1I6000001");
+  openGame("L1I600000001");
   assert.equal(state().currentRound, 2);
   assert.deepEqual(state().proposal, [5,3,1]);
   assert.deepEqual(state().markers, {"0-5":2});
@@ -362,25 +421,25 @@ test("本地和每日挑战按最近游玩顺序保留，离线续局恢复完�
 test("最近 5 局刷新后保留，第 6 局成功加载后只淘汰最久未玩的进度", async t => {
   state().clearState();
   t.mock.method(globalThis, "fetch", () => { throw Error("offline"); });
-  const ids = ["L1A4000001","L1B5000002","L1C6000003","L1E5000004","L1I6000005"];
+  const ids = ["L1A400000001","L1B500000002","L1C600000003","L1E500000004","L1I600000005"];
   for (const id of ids) openGame(id);
   await restore(storage.get(key));
   assert.deepEqual(savedIds(), [...ids].reverse());
   openGame(ids[0]);
   assert.throws(() => openGame("A4FAIL"));
   assert.deepEqual(savedIds(), [ids[0],ids[4],ids[3],ids[2],ids[1]]);
-  const next = prepareGame("L1B4000003");
+  const next = prepareGame("L1B400000003");
   assert(next.needsConfirmation);
   assert.deepEqual(savedIds(), [ids[0],ids[4],ids[3],ids[2],ids[1]]);
   next.open();
   await restore(storage.get(key));
-  assert.deepEqual(savedIds(), ["L1B4000003",ids[0],ids[4],ids[3],ids[2]]);
+  assert.deepEqual(savedIds(), ["L1B400000003",ids[0],ids[4],ids[3],ids[2]]);
   assert.equal(state().resumeGame(ids[1]), false);
 });
 
 test("答错仍可继续，答对和查看答案只移除当前局，复盘不会让它重新出现", async () => {
   state().clearState();
-  for (const id of ["L1A4000001","L1B5000002","L1C6000003"]) openGame(id);
+  for (const id of ["L1A400000001","L1B500000002","L1C600000003"]) openGame(id);
   const [a,b,c] = state().problem.secretCode;
   assert.equal(state().submitFinalAnswer([a%5+1,b,c]), false);
   assert.equal(savedIds().length, 3);
@@ -403,13 +462,13 @@ test("混合存档忽略旧题号，同时保留本地和每日挑战的进度",
   const daily = dailyHash(challengeDay() - 1);
   openGame(daily);
   state().cycleMarker(0,3);
-  openGame("L1B5000002");
+  openGame("L1B500000002");
   state().setProposal([4,3,2]);
   const file = JSON.parse(storage.get(key));
   const old = { ...file.state, hash: "B5ABC123" };
   file.state.paused.unshift({ ...old, paused: undefined });
   await restore(JSON.stringify(file));
-  assert.deepEqual(savedIds(), ["L1B5000002",daily]);
+  assert.deepEqual(savedIds(), ["L1B500000002",daily]);
   assert.deepEqual(state().proposal, [4,3,2]);
   await restore(JSON.stringify({ ...file, state: old }));
   assert.deepEqual(savedIds(), [daily]);
@@ -420,20 +479,20 @@ test("混合存档忽略旧题号，同时保留本地和每日挑战的进度",
 
 test("旧单局存档可继续，损坏、重复和已结束的暂停记录单独跳过", async () => {
   state().clearState();
-  openGame("L1A4000001");
+  openGame("L1A400000001");
   const prior = JSON.parse(storage.get(key));
   delete prior.state.paused;
   await restore(JSON.stringify(prior));
-  assert.deepEqual(savedIds(), ["L1A4000001"]);
-  openGame("L1B5000002");
+  assert.deepEqual(savedIds(), ["L1A400000001"]);
+  openGame("L1B500000002");
   const file = JSON.parse(storage.get(key));
   const [good] = file.state.paused;
   file.state.paused = [null, {...good,lawIds:[12345]}, {...good,phase:"failed"}, good, good];
   file.state.ind = [];
   await restore(JSON.stringify(file));
-  assert.deepEqual(savedIds(), ["L1A4000001"]);
-  assert.equal(state().resumeGame("L1A4000001"), true);
-  assert.deepEqual(savedIds(), ["L1A4000001"]);
+  assert.deepEqual(savedIds(), ["L1A400000001"]);
+  assert.equal(state().resumeGame("L1A400000001"), true);
+  assert.deepEqual(savedIds(), ["L1A400000001"]);
   state().clearState();
 });
 

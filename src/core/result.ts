@@ -38,8 +38,7 @@ export function shareResult(problem: Problem, result: ReturnType<typeof summariz
     row.map(cell => cell === null ? "⬜" : cell ? "🟩" : "🟥").join("")
   );
   return [
-    `🤖 Turing Machine #${normalizeHash(hash)}`,
-    ...(day === null ? [] : [`📅 每日挑战 · ${challengeDate(day)}`]),
+    day === null ? `🤖 Turing Machine #${normalizeHash(hash)}` : `📅 每日挑战 · ${challengeDate(day)}`,
     won ? "🎉 我打败了图灵机！" : "😎 这次图灵机赢了！",
     "",
     `${MODES[mode]}模式 · ${DIFFICULTIES[difficulty]}难度 · ${verifiers.length} 个验证器`,

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { isCode } from "../core/machine";
 import { gamePath, isPuzzleHash, normalizeHash } from "../core/puzzleLink";
+import { PuzzleNumber } from "../components/PuzzleNumber";
 import { prepareGame, SAVE_LIMIT, useGameStore } from "../store/gameStore";
 import { Game } from "./Game";
 import { Home } from "./Home";
@@ -52,7 +53,7 @@ function PuzzleEntry({ hash }: { hash: string }) {
   return (
     <main className="home">
       <section className="puzzle-entry" aria-live="polite">
-        <h2>{failed ? "无法打开题目" : `开始 #${hash}？`}</h2>
+        <h2>{failed ? "无法打开题目" : <>开始 <PuzzleNumber hash={hash} />？</>}</h2>
         <p>{failed ? entry.error : `已有 ${SAVE_LIMIT} 局未完成。新题开始后，将移除最久未玩的进度。`}</p>
         <div className="home-actions">
           {!failed && <button onClick={entry.open}>切换题目</button>}

@@ -1,6 +1,7 @@
 import { ShareButton } from "./ShareButton";
 import { AnswerDetails } from "./AnswerDetails";
-import { LETTERS } from "../core/constants";
+import { DIFFICULTIES, LETTERS, MODES } from "../core/constants";
+import { challengeDate, parseDailyHash } from "../core/daily";
 import { shareResult, summarizeResult } from "../core/result";
 import type { Code, Problem, TestRecord } from "../core/types";
 import { ColorShape } from "./ColorShape";
@@ -143,6 +144,7 @@ export interface ResultProps {
 
 export function ResultPanel({ view, problem, records, attempt, onContinue, onReveal, onHome }: ResultProps) {
   const result = summarizeResult(problem, records);
+  const day = parseDailyHash(problem.hash);
   const correct = view === "correct";
   const retry = view === "incorrect";
   const outcome = correct ? (result.won ? "win" : "outpaced") : (retry ? "retry" : "reveal");
@@ -161,7 +163,15 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
         {correct && <p>{result.comparison}</p>}
       </header>
       <div className="result-body">
-        <div className="result-id"><ShareButton hash={problem.hash} showNumber /></div>
+        <div>
+          <div className="result-id">
+            <ShareButton hash={problem.hash} showNumber
+              label={day === null ? undefined : `每日挑战 · ${challengeDate(day)}`} />
+          </div>
+          {day !== null && (
+            <p>{MODES[problem.mode]} · {DIFFICULTIES[problem.difficulty]} · {problem.verifiers.length} 个验证器</p>
+          )}
+        </div>
         {correct ? (
           <Scorecard result={result} count={problem.verifiers.length} />
         ) : retry ? (

@@ -39,7 +39,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   if (!problem) return <Navigate to="/" replace />;
 
   const { hash, mode, difficulty, verifiers } = problem;
-  const day = parseDailyHash(hash);
+  const daily = parseDailyHash(hash) !== null;
   const round = records.filter(record => record.round === currentRound);
   const results = verifiers.map((_, i) => round.find(record => record.cardIndex === i)?.result);
   const playing = phase === "playing";
@@ -51,7 +51,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   }
 
   function showResult(view: "correct" | "answer-revealed") {
-    if (view === "correct" && day !== null) completeDaily(day);
+    if (view === "correct" && daily) completeDaily(hash);
     useGameStore.setState({ phase: view === "correct" ? "solved" : "failed", selectedVerifierIndex: null });
     // 仅当前历史条目恢复结算，分享链接本身不含答案或进度。
     navigate(gamePath(hash), { replace: true, state: { finishedHash: hash, attempt: submitCode } });
@@ -67,7 +67,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         <h1><ShareButton hash={hash} showNumber /></h1>
         <ShareButton hash={hash} />
         <div className="game-info">
-          <span className="game-mode">{day === null ? MODES[mode] : "每日挑战"}</span>
+          <span className="game-mode">{daily ? "每日挑战" : MODES[mode]}</span>
           <span>{DIFFICULTIES[difficulty]}</span>
           <span>{verifiers.length} 个验证器</span>
           <span className="round-stats">第 <b>{currentRound}</b> 轮 · 已问 <b>{records.length}</b> 次</span>
