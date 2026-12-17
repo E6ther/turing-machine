@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --font-puzzle: Consolas, ui-monospace, monospace;
+}
+
 html {
   overflow-y: scroll;
 }

@@ -121,7 +121,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
         <GameDialog label="提交答案" onDismiss={() => setSubmitView(null)}>
           <section className="answer-sheet paper">
             <h2>提交答案</h2>
-            <div className="answer-share"><ShareButton hash={hash} showNumber /><ShareButton hash={hash} /></div>
+            <ShareButton hash={hash} showNumber />
             <CodeInput value={submitCode} onChange={setSubmitCode} />
             <div className="answer-actions">
               <button className="key" onClick={() => setSubmitView(null)}>取消</button>

@@ -149,7 +149,6 @@ html:has(.home) {
   font-weight: 800;
 }
 .resume-title b { font-size: .8rem; padding: 2px 7px; border-radius: 6px; background: #b9efd1; }
-.resume-title > span { font-family: Consolas, ui-monospace, monospace; }
 .resume-list strong { color: #14694e; }
 @media (max-width: 390px) {
   .resume-list { padding: 1rem .75rem; }

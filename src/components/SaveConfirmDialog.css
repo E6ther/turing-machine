@@ -15,6 +15,6 @@
   color: #903525;
   background: #ffebe2;
 }
-.save-confirm strong { font: bold 1.1rem/1.6 Consolas, ui-monospace, monospace; }
+.save-confirm strong { font-size: 1.1rem; font-weight: 700; line-height: 1.6; }
 .save-confirm button { cursor: pointer; }
 .save-confirm .key.primary { background: #ac382d; }

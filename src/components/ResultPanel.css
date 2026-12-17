@@ -63,7 +63,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font: bold 1rem/1.4 Consolas, ui-monospace, monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
 }
 .result-id button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
 .result-id button svg { width: 16px; height: 16px; }
