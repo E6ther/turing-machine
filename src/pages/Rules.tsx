@@ -29,7 +29,8 @@ export function Rules() {
             <p>按<span className="whitespace-nowrap">{SHAPE_NAMES.map((name, i) => (
               <span key={name} className="rule-symbol" role="img" aria-label={name}><ColorShape index={i} size={14} /></span>
             ))}</span>的顺序各选一个 1 到 5 的数字，数字可以重复。</p>
-            <p>每个验证器都会从标准卡上选定一个条件，整局不变。真正的密码能通过所有验证器。</p>
+            <p>每个验证器都会从标准卡上选定一个条件，整局不变。每道题都<strong>只有一个密码</strong>能通过所有验证器。</p>
+            <p><strong>每个验证器都不可少。</strong>去掉任意一个，就会有至少两个密码符合剩下的条件。</p>
           </section>
           <section>
             <h2>每轮用一组数字，最多问三次</h2>
@@ -49,7 +50,7 @@ export function Rules() {
             </details>
             <details>
               <summary>什么时候可以提交答案？</summary>
-              <p>有把握就能点「提交答案」，不用问满三次。答错可以继续推理，答对或选择「查看答案」后游戏结束。隐藏结算框可以复盘。</p>
+              <p>正式游戏中，只要推理出了密码，就能点「提交答案」，不用问满三次，也不用逐个测试所有验证器。答错可以继续推理，答对或选择「查看答案」后游戏结束。隐藏结算框可以复盘。</p>
             </details>
             <details>
               <summary>怎样才算打败图灵机？</summary>
