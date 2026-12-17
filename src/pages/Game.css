@@ -1,6 +1,7 @@
 html:has(.game) { overflow-y: auto; }
 
 .game {
+  --penalty: #f8952c;
   --ink: #163c38;
   --paper: #fffef5;
   --line: #b9cfc3;
@@ -310,11 +311,21 @@ html:has(.game) { overflow-y: auto; }
 .history thead span { display: inline-block; vertical-align: middle; }
 .history tbody th { color: #59776c; font-size: .8rem; }
 .history tr[aria-current="step"] { background: #dcf7e7; }
-.history tr > :nth-child(4) { border-right: 1px solid var(--line); }
+.history tr:not(:has(.penalty-label)) > :nth-child(4), .history .penalty-label { border-right: 1px solid var(--line); }
 .history b { display: inline-block; width: 1.35em; border-radius: 5px; }
 .history td:nth-child(n+5) { font-weight: 900; font-size: 1.05rem; }
 .history td[data-result=true] { color: #09754b; }
 .history td[data-result=false] { color: #bb3931; }
+.history .penalty-label { color: #97490a; font-size: .8rem; font-weight: 700; }
+.history td[data-result=penalty]::before {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  background: var(--penalty);
+}
 .mark-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -424,6 +435,7 @@ html:has(.game) { overflow-y: auto; }
 }
 .answer-sheet h2 { justify-content: center; margin: 0; font-size: 1.25rem; }
 .answer-sheet .puzzle-number { justify-self: center; font-weight: bold; }
+.submit-warning { color: #934018; font-size: .875rem; font-weight: 600; }
 .answer-actions { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .answer-actions button { flex: 1; }
 .review-panel strong {
@@ -473,10 +485,17 @@ html:has(.game) { overflow-y: auto; }
 @media (max-width: 860px) {
   .game-header { flex-wrap: wrap; justify-content: space-between; gap: 8px; }
   .game-header h1 { font-size: clamp(16px, 5vw, 22px); }
-  .game-info { width: 100%; gap: 9px; font-size: clamp(.75rem, 3.5vw, .91rem); }
+  .game-info { width: 100%; flex-wrap: wrap; gap: 5px 9px; font-size: clamp(.75rem, 3.5vw, .91rem); }
   .round-stats { margin-left: auto; padding: 0; border: 0; }
   .home-key { padding-right: 8px; border: 0; }
   .game .share-key { min-width: 56px; min-height: 30px; font-size: .75rem; }
+}
+@media (max-width: 920px) {
+  .game-info:has(.round-penalty) { column-gap: 6px; font-size: clamp(.75rem, 3.15vw, .91rem); }
+}
+@media (max-width: 365px) {
+  .game-info:has(.round-penalty) { column-gap: 4px; word-spacing: -.06em; }
+  .game-info:has(.round-penalty) .game-mode { padding-inline: .35em; }
 }
 @container (max-width: 525px) {
   .card-grid { --card-gap: 10px; }

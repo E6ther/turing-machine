@@ -92,6 +92,16 @@
   font-weight: 900;
 }
 .score-pair b + b { margin-left: .35em; }
+.score-pair small { color: #923623; font-size: .8rem; }
+.score-pair small::before {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-right: 5px;
+  border-radius: 3px;
+  background: var(--penalty);
+}
 .score-grid {
   --cell: clamp(23px, min(8vw, 4.3dvh), 34px);
   max-height: clamp(165px, 32dvh, 250px);
@@ -127,6 +137,7 @@
 }
 .score-grid [data-result=true] { background: #12845a; border-color: #096542; }
 .score-grid [data-result=false] { background: #d64835; border-color: #b83b2c; }
+.score-grid [data-result=penalty] { background: var(--penalty); border-color: #d47714; }
 .answer-compare { display: grid; gap: 10px; justify-content: center; }
 .answer-compare p {
   display: flex;
@@ -217,6 +228,10 @@
 }
 @media (max-height: 640px) {
   .game-dialog:has(.answer-details) { padding-block: 6px 10px; }
+  .result-panel:has(.score-penalty) header { padding-block: 5px; }
+  .result-panel:has(.score-penalty) .machine-face svg { height: 48px; }
+  .result-panel:has(.score-penalty) .result-body { gap: 6px; }
+  .score-grid:has(.score-penalty) table { border-spacing: 4px 3px; }
   .score-grid { max-height: max(120px, 25dvh); }
   .result-panel[data-outcome="reveal"] .result-body { gap: 5px; }
   .answer-details li img { width: 112px; }

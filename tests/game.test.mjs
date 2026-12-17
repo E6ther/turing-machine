@@ -311,6 +311,63 @@ test("结算按模式调整标准，先比轮数，再比提问次数，平局�
   }
 });
 
+test("惩罚只增加结算轮数，胜负和分享一致，记录中不插入空轮", () => {
+  const puzzle = { ...problem, mode: 0, par: 9 };
+  const records = Array.from({ length: 6 }, (_, i) => ({
+    round: Math.floor(i / 3) + 1, cardIndex: i % 3, result: true,
+  }));
+  for (const penaltyRounds of [0, 1, 2]) {
+    const result = summarizeResult(puzzle, records, penaltyRounds);
+    assert.deepEqual(result.player, { rounds: 2 + penaltyRounds, questions: 6 });
+    assert.equal(result.won, penaltyRounds < 2);
+    assert.equal(result.rounds.length, 2);
+    const text = shareResult(puzzle, result);
+    assert.ok(text.includes(`我：${2 + penaltyRounds} 轮 6 问`));
+    assert.equal(text.split("\n").filter(line => line.startsWith("🟩")).length, 2);
+    const html = renderToStaticMarkup(createElement(ResultPanel, {
+      view: "correct", problem: puzzle, records, penaltyRounds, attempt: puzzle.secretCode,
+    }));
+    for (const body of [html, text]) {
+      if (penaltyRounds) assert.ok(body.includes(`含惩罚 ${penaltyRounds} 轮`));
+      else assert.doesNotMatch(body, /惩罚/);
+    }
+  }
+  const zero = summarizeResult(puzzle, [], 4);
+  assert.deepEqual(zero.player, { rounds: 4, questions: 0 });
+  assert.equal(zero.won, false);
+  assert.equal(zero.rounds.length, 0);
+  const sevenQuestions = [...records, { round: 3, cardIndex: 0, result: true }];
+  assert.equal(summarizeResult(puzzle, sevenQuestions).won, true);
+  assert.equal(summarizeResult(puzzle, sevenQuestions, 1).won, false);
+});
+
+test("历史、结算和分享按时间顺序显示整行橙色，每轮惩罚只计一次", () => {
+  const records = [
+    {round: 2, proposal: [1,2,3], cardIndex: 0, result: true},
+    {round: 2, proposal: [1,2,3], cardIndex: 1, result: false},
+    {round: 5, proposal: [3,4,5], cardIndex: 2, result: true},
+  ];
+  const penaltyRoundNumbers = [1, 3, 4, 6];
+  const result = summarizeResult(problem, records, 4, penaltyRoundNumbers);
+  assert.deepEqual(result.player, { rounds: 6, questions: 3 });
+  const penalty = "🟧".repeat(6);
+  const lines = shareResult(problem, result).split("\n").filter(s => /^[🟧🟩🟥⬜]/u.test(s));
+  assert.deepEqual(lines, [penalty, "🟩🟥⬜⬜⬜⬜", penalty, penalty, "⬜⬜🟩⬜⬜⬜", penalty]);
+  const html = renderToStaticMarkup(createElement(ResultPanel, {
+    view: "correct", problem, records, penaltyRounds: 4, penaltyRoundNumbers, attempt: problem.secretCode,
+  }));
+  const history = renderToStaticMarkup(createElement(TestHistory, {
+    records, totalCards: 6, currentRound: 7, penaltyRoundNumbers,
+  }));
+  for (const body of [html, history]) {
+    assert.equal(body.match(/data-result="penalty"/g).length, 24);
+    assert.deepEqual([...body.matchAll(/<th scope="row">(\d+)<\/th>/g)].map(m => +m[1]), [1,2,3,4,5,6]);
+  }
+  const noQuestions = summarizeResult(problem, [], 2, [1, 2]);
+  assert.deepEqual(noQuestions.player, {rounds: 2, questions: 0});
+  assert.ok(shareResult(problem, noQuestions).includes([penalty, penalty].join("\n")));
+});
+
 const state = store.getState;
 const key = "turing-machine-game";
 async function restore(raw) {
@@ -659,6 +716,57 @@ test("删除满档中的一局后可直接开新题，删除暂停局不会清�
   state().clearState();
 });
 
+test("答错后结束当前轮并单独记惩罚轮，未提问时连续答错每次只加一轮", async () => {
+  state().clearState();
+  const daily = dailyHash(challengeDay());
+  openGame(daily);
+  const [a,b,c] = state().problem.secretCode;
+  const wrong = [a%5+1,b,c];
+  state().setProposal([2,3,4]);
+  state().confirmCode();
+  state().selectVerifier(0);
+  state().testVerifier();
+  state().selectVerifier(1);
+  state().cycleMarker(2, 4);
+  for (const n of [1,2]) {
+    assert.equal(state().submitFinalAnswer(wrong), false);
+    assert.equal(state().penaltyRounds, n);
+    assert.equal(state().currentRound, n + 2);
+    assert.equal(state().gamePhase, "code-input");
+    assert.deepEqual(summarizeResult(state().problem, state().records, n, state().penaltyRoundNumbers).player,
+      {rounds: 1+n, questions: 1});
+  }
+  await restore(storage.get(key));
+  assert.equal(state().penaltyRounds, 2);
+  assert.deepEqual(state().penaltyRoundNumbers, [2, 3]);
+  assert.equal(state().currentRound, 4);
+  assert.equal(state().records.length, 1);
+  assert.equal(state().confirmedCode, null);
+  assert.equal(state().selectedVerifierIndex, null);
+  assert.equal(state().markers["2-4"], 2);
+  assert.equal(state().testVerifier(), null);
+  state().confirmCode();
+  state().selectVerifier(0);
+  assert.notEqual(state().testVerifier(), null);
+  assert.equal(state().records[1].round, 4);
+  openGame("L1A400000001");
+  assert.equal(state().penaltyRounds, 0);
+  assert.deepEqual(state().penaltyRoundNumbers, []);
+  await restore(storage.get(key));
+  openGame(daily);
+  assert.equal(state().penaltyRounds, 2);
+  assert.equal(state().submitFinalAnswer([0,0,0]), false);
+  assert.equal(state().submitFinalAnswer([a,b,c]), true);
+  store.setState({phase: "solved"});
+  assert.equal(state().submitFinalAnswer(wrong), false);
+  await restore(storage.get(key));
+  assert.equal(state().penaltyRounds, 2);
+  assert.deepEqual(state().penaltyRoundNumbers, [2, 3]);
+  openGame(daily);
+  assert.equal(state().penaltyRounds, 0);
+  state().clearState();
+});
+
 test("上次答错的数字按局保存，续局能恢复且不会改变测试密码", async () => {
   state().clearState();
   state().setProblem(problem);
@@ -671,7 +779,19 @@ test("上次答错的数字按局保存，续局能恢复且不会改变测试�
   await restore(storage.get(key));
   openGame(problem.hash);
   assert.deepEqual(state().lastAttempt, attempt);
+  assert.equal(state().penaltyRounds, 1);
   assert.deepEqual(state().proposal, [2, 3, 4]);
+  const oldSave = JSON.parse(storage.get(key));
+  assert.deepEqual(state().penaltyRoundNumbers, [1]);
+  assert.equal(state().currentRound, 2);
+  delete oldSave.state.penaltyRoundNumbers;
+  await restore(JSON.stringify(oldSave));
+  assert.equal(state().penaltyRounds, 1);
+  assert.deepEqual(state().penaltyRoundNumbers, []);
+  delete oldSave.state.penaltyRounds;
+  await restore(JSON.stringify(oldSave));
+  assert.equal(state().penaltyRounds, 0);
+  assert.deepEqual(state().lastAttempt, attempt);
   state().clearState();
 });
 

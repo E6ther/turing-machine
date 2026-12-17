@@ -7,3 +7,9 @@
 html {
   overflow-y: scroll;
 }
+
+.round-penalty {
+  color: #a6382b;
+  font-weight: 700;
+  white-space: nowrap;
+}

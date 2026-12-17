@@ -99,6 +99,7 @@ function Scorecard({ result, count }: { result: ReturnType<typeof summarizeResul
           <div key={i}>
             <strong>{i === 0 ? "你" : "图灵机"}</strong>
             <div><b>{score.rounds}</b> 轮 <b>{score.questions}</b> 问</div>
+            {i === 0 && result.penaltyRounds > 0 && <small>含惩罚 {result.penaltyRounds} 轮</small>}
           </div>
         ))}
       </div>
@@ -112,13 +113,13 @@ function Scorecard({ result, count }: { result: ReturnType<typeof summarizeResul
               </tr>
             </thead>
             <tbody>
-              {result.rounds.map(([round, row]) => (
-                <tr key={round}>
+              {result.rounds.map(({round, cells, proposal}) => (
+                <tr key={round} className={proposal === null ? "score-penalty" : undefined}>
                   <th scope="row">{round}</th>
-                  {row.map((value, i) => (
+                  {cells.map((value, i) => (
                     <td key={i}>
-                      <span data-result={value} aria-label={value === null ? "未提问" : value ? "通过" : "未通过"}>
-                        {value === null ? "" : value ? "✓" : "✕"}
+                      <span data-result={value} aria-label={value === "penalty" ? "答错惩罚" : value === null ? "未提问" : value ? "通过" : "未通过"}>
+                        {typeof value === "boolean" && (value ? "✓" : "✕")}
                       </span>
                     </td>
                   ))}
@@ -127,7 +128,7 @@ function Scorecard({ result, count }: { result: ReturnType<typeof summarizeResul
             </tbody>
           </table>
         </div>
-      ) : <p>仅凭卡片上的线索，你就推理出了正确密码！</p>}
+      ) : result.penaltyRounds === 0 && <p>仅凭卡片上的线索，你就推理出了正确密码！</p>}
     </>
   );
 }
@@ -136,14 +137,16 @@ export interface ResultProps {
   view: "correct" | "incorrect" | "answer-revealed";
   problem: Problem;
   records: TestRecord[];
+  penaltyRounds: number;
+  penaltyRoundNumbers: number[];
   attempt: Code;
   onContinue: () => void;
   onReveal: () => void;
   onHome: () => void;
 }
 
-export function ResultPanel({ view, problem, records, attempt, onContinue, onReveal, onHome }: ResultProps) {
-  const result = summarizeResult(problem, records);
+export function ResultPanel({ view, problem, records, penaltyRounds, penaltyRoundNumbers, attempt, onContinue, onReveal, onHome }: ResultProps) {
+  const result = summarizeResult(problem, records, penaltyRounds, penaltyRoundNumbers);
   const day = parseDailyHash(problem.hash);
   const correct = view === "correct";
   const retry = view === "incorrect";
@@ -161,6 +164,7 @@ export function ResultPanel({ view, problem, records, attempt, onContinue, onRev
         <MachineFace outcome={outcome} />
         <h2>{titles[outcome]}</h2>
         {correct && <p>{result.comparison}</p>}
+        {retry && <p>本次答错，额外增加 1 轮。继续推理将进入新一轮。</p>}
       </header>
       <div className="result-body">
         <div>

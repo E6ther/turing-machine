@@ -13,6 +13,8 @@ interface GameState {
   records: TestRecord[];
   proposal: Code;
   lastAttempt: Code | null;
+  penaltyRounds: number;
+  penaltyRoundNumbers: number[];
   phase: "idle" | "playing" | "solved" | "failed";
   gamePhase: "code-input" | "verifier-select";
   confirmedCode: Code | null;
@@ -58,6 +60,8 @@ interface SavedGame {
   confirmedCode: Code | null;
   proposal: Code;
   lastAttempt?: Code | null;
+  penaltyRounds: number;
+  penaltyRoundNumbers?: number[];
   selectedVerifierIndex: number | null;
   currentRound: number;
   mode: number;
@@ -85,6 +89,8 @@ function snapshot(state: GameState): SavedGame {
     confirmedCode: state.confirmedCode,
     proposal: state.proposal,
     lastAttempt: state.lastAttempt,
+    penaltyRounds: state.penaltyRounds,
+    penaltyRoundNumbers: state.penaltyRoundNumbers,
     selectedVerifierIndex: state.selectedVerifierIndex,
     currentRound: state.currentRound,
     mode: state.mode,
@@ -173,8 +179,17 @@ function restoreGame(saved: unknown, current: GameState): GameState {
     /^[0-2]-[1-5]$/.test(key) && (mark === 1 || mark === 2)
   ));
 
+  // 旧存档可能只有惩罚总数，不能推断具体发生位置。
+  const penaltyRounds = Number.isSafeInteger(p.penaltyRounds) && p.penaltyRounds > 0 ? p.penaltyRounds : 0;
+  const askedRounds = new Set(records.map(r => r.round));
+  const penaltyRoundNumbers = Array.isArray(p.penaltyRoundNumbers)
+    ? [...new Set(p.penaltyRoundNumbers.filter(n =>
+      Number.isInteger(n) && n > 0 && n < currentRound && !askedRounds.has(n)
+    ))].slice(0, penaltyRounds)
+    : [];
+
   return {
-    ...current, problem, verifiers, records, markers, currentRound,
+    ...current, problem, verifiers, records, markers, currentRound, penaltyRounds, penaltyRoundNumbers,
     displayOrder: buildDisplayOrder(problem.ind, problem.mode, problem.fake),
     phase: p.phase,
     gamePhase: confirmed ? "verifier-select" : "code-input",
@@ -215,6 +230,8 @@ function emptyGame() {
     records: [],
     proposal: [1, 1, 1] as Code,
     lastAttempt: null,
+    penaltyRounds: 0,
+    penaltyRoundNumbers: [],
     phase: "idle" as const,
     gamePhase: "code-input" as const,
     confirmedCode: null,
@@ -234,22 +251,15 @@ export const useGameStore = create<GameState>()(
       paused: [],
 
       setProblem: (p) => set(state => ({
+        ...emptyGame(),
         paused: otherGames(state, p.hash),
         problem: p,
         verifiers: p.verifiers,
         displayOrder: buildDisplayOrder(p.ind, p.mode, p.fake),
-        records: [],
-        proposal: [1, 1, 1],
-        lastAttempt: null,
         phase: "playing",
-        gamePhase: "code-input",
-        confirmedCode: null,
-        selectedVerifierIndex: null,
-        currentRound: 1,
         mode: p.mode,
         hash: p.hash,
         par: p.par,
-        markers: {},
       })),
 
       resumeGame: (input) => {
@@ -322,7 +332,19 @@ export const useGameStore = create<GameState>()(
           code[1] === problem.secretCode[1] &&
           code[2] === problem.secretCode[2]
         );
-        if (!correct) set({ lastAttempt: code });
+        if (!correct) set(s => {
+          // 已经提问则保留本轮，尚未提问则直接用当前轮记惩罚。
+          const penaltyRound = s.records.at(-1)?.round === s.currentRound ? s.currentRound + 1 : s.currentRound;
+          return {
+            lastAttempt: code,
+            penaltyRounds: s.penaltyRounds + 1,
+            penaltyRoundNumbers: [...s.penaltyRoundNumbers, penaltyRound],
+            currentRound: penaltyRound + 1,
+            confirmedCode: null,
+            selectedVerifierIndex: null,
+            gamePhase: "code-input",
+          };
+        });
         return correct;
       },
 

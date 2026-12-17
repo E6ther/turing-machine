@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { LETTERS, SHAPE_NAMES } from "../core/constants";
+import { roundHistory } from "../core/result";
 import type { TestRecord } from "../core/types";
 import { ColorShape } from "./ColorShape";
 
@@ -7,10 +8,12 @@ interface TestHistoryProps {
   records: TestRecord[];
   totalCards: number;
   currentRound: number;
+  penaltyRoundNumbers?: number[];
   children?: ReactNode;
 }
 
-export function TestHistory({ records, totalCards, currentRound, children }: TestHistoryProps) {
+export function TestHistory({ records, totalCards, currentRound, penaltyRoundNumbers, children }: TestHistoryProps) {
+  const rows = roundHistory(records, totalCards, penaltyRoundNumbers);
   const scroll = useRef<HTMLDivElement>(null);
   const latest = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
@@ -24,14 +27,8 @@ export function TestHistory({ records, totalCards, currentRound, children }: Tes
     const observer = new ResizeObserver(revealLatest);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [records.length]);
+  }, [records.length, rows.length]);
 
-  const rounds = new Map<number, TestRecord[]>();
-  for (const record of records) {
-    if (!rounds.has(record.round)) rounds.set(record.round, []);
-    rounds.get(record.round)!.push(record);
-  }
-  const rows = [...rounds.values()];
   const letters = [...LETTERS.slice(0, totalCards)];
 
   return (
@@ -60,16 +57,16 @@ export function TestHistory({ records, totalCards, currentRound, children }: Tes
               const row = rows[i];
               return (
                 <tr key={i} ref={i === rows.length - 1 ? latest : null}
-                  aria-current={row?.[0].round === currentRound ? "step" : undefined} aria-hidden={!row}>
-                  <th scope="row">{row?.[0].round}</th>
-                  {SHAPE_NAMES.map((name, col) => (
-                    <td key={name}>{row && <b>{row[0].proposal[col]}</b>}</td>
+                  aria-current={row?.round === currentRound ? "step" : undefined} aria-hidden={!row}>
+                  <th scope="row">{row?.round}</th>
+                  {row?.proposal === null ? <td className="penalty-label" colSpan={3}>答错惩罚</td> : SHAPE_NAMES.map((name, col) => (
+                    <td key={name}>{row?.proposal && <b>{row.proposal[col]}</b>}</td>
                   ))}
                   {letters.map((letter, index) => {
-                    const result = row?.find(r => r.cardIndex === index)?.result;
+                    const result = row?.cells[index];
                     return (
                       <td key={letter} data-result={result}>
-                        {result === undefined ? "" : result ? "✓" : "✕"}
+                        {typeof result === "boolean" && (result ? "✓" : "✕")}
                       </td>
                     );
                   })}

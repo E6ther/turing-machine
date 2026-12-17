@@ -214,7 +214,7 @@ displayOrder 各模式构造:
 | `selectVerifier(i)` | 点击字母按钮 | 纯 toggle（再次点击取消） |
 | `testVerifier()` | [测试] | verifiers[selectedVerifierIndex].fn(confirmedCode)，写入 TestRecord |
 | `nextRound()` | [下一轮] | 仅复位阶段，不做排序/洗牌 |
-| `submitFinalAnswer(code)` | [提交] 弹窗 | 比对 code 与 secretCode → solved / failed |
+| `submitFinalAnswer(code)` | [提交] 弹窗 | 比对密码，答错时记录本次答案并增加 1 轮惩罚 |
 | `backToCodeInput()` | [返回] | 从验证阶段退回编码阶段（不递增轮次） |
 | `cycleMarker(col, d)` | 标记框点击 | 循环切换标记状态：无→✓(绿)→✗(红)→无 |
 | `clearState()` | 确认放弃本局并返回首页 | 全部清空 |
@@ -224,7 +224,7 @@ displayOrder 各模式构造:
 使用 Zustand `persist` 中间件，通过 `partialize` 只存储可序列化的字段，`merge` 回调在加载时重建非序列化字段：
 
 ```
-持久化字段: lawIds(替代verifiers), records, markers, phase, gamePhase, confirmedCode, proposal, selectedVerifierIndex, currentRound, mode, difficulty, par, hash, secretCode, ind, fake
+持久化字段: lawIds(替代verifiers), records, markers, phase, gamePhase, confirmedCode, proposal, lastAttempt, penaltyRounds, penaltyRoundNumbers, selectedVerifierIndex, currentRound, mode, difficulty, par, hash, secretCode, ind, fake
 重建字段:   problem = resolveProblem(...)  // 校验题目并重建验证函数
             verifiers = problem.verifiers
             displayOrder = buildDisplayOrder(ind, mode, fake)
@@ -584,24 +584,26 @@ type SubmitView = "none" | "input" | "correct" | "incorrect" | "answer-revealed"
 | 视图 | 进入条件 | 按钮 | 行为 |
 |------|----------|------|------|
 | `input` | 点击"提交答案" | [取消] [提交] | 取消→关闭 / 提交→调submitFinalAnswer（不修改phase） |
-| `correct` | submitFinalAnswer 返回 true | [回到主页] | set phase="solved", navigate("/") |
-| `incorrect` | submitFinalAnswer 返回 false | [继续] [查看答案] | 继续→关闭 / 查看答案→reveal |
-| `answer-revealed` | 点击[查看答案] | [回到主页] | set phase="failed", navigate("/") |
+| `correct` | submitFinalAnswer 返回 true | [回到首页] [分享战绩] | phase="solved"，显示含惩罚的成绩 |
+| `incorrect` | 提交错误密码 | [继续推理] [查看答案] | 增加 1 轮惩罚，继续推理时返回当前轮 |
+| `answer-revealed` | 点击[查看答案] | [回到首页] | phase="failed"，展开答案解析 |
 
-注：`submitFinalAnswer` 仅做密码比对返回 boolean，不再修改 phase。phase 由各视图的"回到主页"按钮自行设置。
+普通游戏和每日挑战每次答错都会结束当前轮并让 `penaltyRounds` 加 1。已经提问的轮次保留，之后单独记一轮惩罚。尚未提问时直接将当前轮记为惩罚轮。继续推理从惩罚轮的下一轮开始选数。引导试玩不计惩罚。
+
+`penaltyRoundNumbers` 保存惩罚轮的轮号，历史记录、结算和分享按顺序显示整行橙色方块。惩罚轮不产生提问记录。旧存档只有总数时保留总数，不推算答错位置。
 
 ### 比较逻辑（正确视图）
 
 ```
-玩家轮次 = new Set(records.map(r => r.round)).size
+玩家轮次 = new Set(records.map(r => r.round)).size + penaltyRounds
 玩家问题 = records.length
-TM轮次   = Math.ceil(par / 3)
-TM问题   = par
+TM问题   = mode === 0 ? par : Math.ceil(par * 1.5)
+TM轮次   = Math.ceil(TM问题 / 3)
 
-玩家轮次 <= TM轮次 && 玩家问题 <= TM问题
-  → 绿色卡片 "恭喜你战胜了图灵机！"
+玩家轮次 < TM轮次 || (玩家轮次 === TM轮次 && 玩家问题 <= TM问题)
+  → 绿色卡片 "你打败了图灵机！"
 否则
-  → 红色卡片 "很抱歉你没有战胜图灵机"
+  → 红色卡片 "这次图灵机赢了！"
 ```
 
 ### 数据结构变更

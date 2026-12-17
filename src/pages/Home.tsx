@@ -50,7 +50,10 @@ function ContinueGame() {
                       {date ?? <PuzzleNumber hash={hash} />}
                     </span>
                     <span>{MODES[game.mode]} · {DIFFICULTIES[game.difficulty]} · {game.lawIds.length} 个验证器</span>
-                    <strong>第 {game.currentRound} 轮 · 已问 {game.records.length} 次</strong>
+                    <strong>
+                      第 {game.currentRound} 轮 · 已问 {game.records.length} 次
+                      {game.penaltyRounds > 0 && <span className="round-penalty"> · 已罚 {game.penaltyRounds} 轮</span>}
+                    </strong>
                   </button>
                   <button className="resume-delete" aria-haspopup="dialog" title="删除存档"
                     aria-label={`删除${label} 的存档`}

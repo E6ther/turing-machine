@@ -27,6 +27,8 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   const gamePhase = useGameStore(s => s.gamePhase);
   const selected = useGameStore(s => s.selectedVerifierIndex);
   const currentRound = useGameStore(s => s.currentRound);
+  const penaltyRounds = useGameStore(s => s.penaltyRounds);
+  const penaltyRoundNumbers = useGameStore(s => s.penaltyRoundNumbers);
   const selectVerifier = useGameStore(s => s.selectVerifier);
   const submitFinalAnswer = useGameStore(s => s.submitFinalAnswer);
 
@@ -45,7 +47,8 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
   const results = verifiers.map((_, i) => round.find(record => record.cardIndex === i)?.result);
   const playing = phase === "playing";
   const canSelect = playing && gamePhase === "verifier-select" && round.length < 3;
-  const history = <TestHistory records={records} totalCards={verifiers.length} currentRound={currentRound} />;
+  const history = <TestHistory records={records} totalCards={verifiers.length} currentRound={currentRound}
+    penaltyRoundNumbers={penaltyRoundNumbers} />;
 
   function goHome() {
     navigate("/", { replace: true });
@@ -71,7 +74,10 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
           <span className="game-mode">{daily ? "每日挑战" : MODES[mode]}</span>
           <span>{DIFFICULTIES[difficulty]}</span>
           <span>{verifiers.length} 个验证器</span>
-          <span className="round-stats">第 <b>{currentRound}</b> 轮 · 已问 <b>{records.length}</b> 次</span>
+          <span className="round-stats">
+            第 <b>{currentRound}</b> 轮 · 已问 <b>{records.length}</b> 次
+            {penaltyRounds > 0 && <span className="round-penalty"> · 已罚 {penaltyRounds} 轮</span>}
+          </span>
         </div>
       </header>
 
@@ -124,6 +130,7 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
             <h2>提交答案</h2>
             <ShareButton hash={hash} showNumber />
             <CodeInput value={submitCode} onChange={setSubmitCode} />
+            <p className="submit-warning">答错将结束本轮，额外增加 1 轮惩罚。</p>
             <div className="answer-actions">
               <button className="key" onClick={() => setSubmitView(null)}>取消</button>
               <button className="key primary" onClick={() => {
@@ -147,6 +154,8 @@ export function Game({ finishedAttempt }: { finishedAttempt?: Code }) {
             view={submitView}
             problem={problem}
             records={records}
+            penaltyRounds={penaltyRounds}
+            penaltyRoundNumbers={penaltyRoundNumbers}
             attempt={submitCode}
             onContinue={() => setSubmitView(null)}
             onReveal={() => showResult("answer-revealed")}
