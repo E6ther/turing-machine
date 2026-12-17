@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 
 // Use the project's TypeScript loader and an isolated, synchronous browser store.
@@ -35,6 +36,7 @@ const openGame = hash => prepareGame(hash).open();
 const { ResultPanel } = await vite.ssrLoadModule("/src/components/ResultPanel.tsx");
 const { GameConsole } = await vite.ssrLoadModule("/src/components/GameControls.tsx");
 const { MarkerBoard } = await vite.ssrLoadModule("/src/components/MarkersBox.tsx");
+const { Setup } = await vite.ssrLoadModule("/src/pages/Setup.tsx");
 const problem = localProblem("L1E600000000");
 
 function snapshot(p) {
@@ -50,6 +52,26 @@ function checkSolution(p) {
     assert(matches(i).length >= 2, p.hash + " redundant " + id);
   }
 }
+
+test("设置页沿用上次开局配置，记录损坏或无法读取时使用默认值", t => {
+  const key = "turing-machine-last-settings";
+  const checked = () => {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Setup)));
+    return [...html.matchAll(/<input[^>]+type="radio"[^>]*>/g)]
+      .flatMap(([input], i) => input.includes("checked") ? [i] : []);
+  };
+  const defaults = [0, 4, 6]; // 经典、标准、4 个验证器
+  assert.deepEqual(checked(), defaults);
+  storage.set(key, JSON.stringify({m:2,d:0,n:6}));
+  assert.deepEqual(checked(), [2, 3, 8]);
+  for (const invalid of ["{", "null", '{"m":1,"d":2,"n":7}', '{"m":"1","d":0,"n":5}']) {
+    storage.set(key, invalid);
+    assert.deepEqual(checked(), defaults);
+  }
+  storage.delete(key);
+  t.mock.method(window.localStorage, "getItem", () => { throw new Error("storage unavailable"); });
+  assert.deepEqual(checked(), defaults);
+});
 
 test("试玩标记板只开放指定格子，正式游戏可以操作所有数字", () => {
   function enabled(allowedKeys, markers = {}) {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { newLocalProblem } from "../core/localPuzzle";
 import { gamePath } from "../core/puzzleLink";
+import type { GameSettings } from "../core/types";
 import { prepareGame, useGameStore } from "../store/gameStore";
 import { ColorShape } from "../components/ColorShape";
 import "./Setup.css";
@@ -19,6 +20,32 @@ const DIFFICULTIES = [
 ];
 
 const VERIFIER_OPTIONS = [4, 5, 6].map(value => ({ value, label: String(value) }));
+const SETTINGS_KEY = "turing-machine-last-settings";
+
+function readSettings(): GameSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const { m, d, n } = JSON.parse(raw);
+      if (MODES.some(option => option.value === m) &&
+          DIFFICULTIES.some(option => option.value === d) &&
+          VERIFIER_OPTIONS.some(option => option.value === n)) {
+        return { m, d, n };
+      }
+    }
+  } catch {
+    // 无法读取或解析时使用初始设置。
+  }
+  return { m: 0, d: 1, n: 4 };
+}
+
+function rememberSettings(settings: GameSettings) {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // 浏览器禁用存储时仍可开始游戏。
+  }
+}
 
 function ModeIcon({ mode }: { mode: number }) {
   return (
@@ -77,9 +104,7 @@ function OptionGroup({ label, options, value, onChange, icon }: OptionGroupProps
 export function Setup() {
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState(0);
-  const [difficulty, setDifficulty] = useState(1);
-  const [verifierCount, setVerifierCount] = useState(4);
+  const [settings, setSettings] = useState(readSettings);
   const [searchHash, setSearchHash] = useState("");
 
   const handleOpen = (action: "start" | "search") => {
@@ -87,9 +112,10 @@ export function Setup() {
       if (action === "search") {
         prepareGame(searchHash).open();
       } else {
-        const problem = newLocalProblem({ m: mode, d: difficulty, n: verifierCount });
+        const problem = newLocalProblem(settings);
         const store = useGameStore.getState();
         if (!store.resumeGame(problem.hash)) store.setProblem(problem);
+        rememberSettings(settings);
       }
       navigate(gamePath(useGameStore.getState().hash), { replace: true });
     } catch (e) {
@@ -113,11 +139,11 @@ export function Setup() {
 
         <div className="setup-controls">
           <OptionGroup
-            label="游戏模式" options={MODES} value={mode} onChange={setMode}
+            label="游戏模式" options={MODES} value={settings.m} onChange={m => setSettings({ ...settings, m })}
             icon={m => <ModeIcon mode={m} />}
           />
           <OptionGroup
-            label="难度" options={DIFFICULTIES} value={difficulty} onChange={setDifficulty}
+            label="难度" options={DIFFICULTIES} value={settings.d} onChange={d => setSettings({ ...settings, d })}
             icon={level => (
               <svg className="level-icon" viewBox="0 0 18 18" aria-hidden="true">
                 {[0, 1, 2].map(i => (
@@ -128,7 +154,7 @@ export function Setup() {
             )}
           />
           <OptionGroup
-            label="验证器数量" options={VERIFIER_OPTIONS} value={verifierCount} onChange={setVerifierCount}
+            label="验证器数量" options={VERIFIER_OPTIONS} value={settings.n} onChange={n => setSettings({ ...settings, n })}
           />
           <button className="setup-key setup-start" onClick={() => handleOpen("start")}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
